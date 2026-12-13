@@ -1,0 +1,19 @@
+# Taranacak sunucular. Bu dosyayi "sunucular.txt" olarak KOPYALAYIN;
+# script yalnizca tam olarak "sunucular.txt" adini okur.
+#
+# Her satira BIR sunucu adi yazilir. Su bicimler kabul edilir:
+#   ORNEK-WEB01
+#   ornek-web01.ornek.local          (nokta oncesi kisim alinir)
+#   ALAN\ORNEK-WEB01                (ters bolu sonrasi alinir, ADUC'tan kopyalanabilir)
+#   192.0.2.25                 (IP de yazilabilir)
+#
+# Satir basindaki bosluklar sorun degildir, satirin ilk kelimesi alinir.
+# "Name" basligi, bos satirlar ve # ile baslayan satirlar atlanir.
+# Ayni sunucu iki kez yazilmissa tek sayilir (ORNEK-WEB01 / ornek-web01 / ornek-web01.ornek.local).
+# Paylasim yolu ("\\sunucu\paylasim") veya surucu yolu ("C:\klasor") sunucu adi
+# DEGILDIR; boyle satirlar atlanir ve ekranda bildirilir.
+#
+# Asagidaki ornek satirlari silip kendi sunucularinizi yazin:
+ORNEK-WEB01
+ORNEK-WEB02
+ORNEK-APP01

@@ -1,0 +1,6 @@
+# Pakete girmeyecekler: git archive bu isareti okur.
+# Son kullanici bir arac indiriyor, depo tesisatini degil.
+.github         export-ignore
+.gitignore      export-ignore
+.gitattributes  export-ignore
+site            export-ignore

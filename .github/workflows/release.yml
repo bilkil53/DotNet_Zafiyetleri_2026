@@ -1,0 +1,158 @@
+# Release'i otomatik yayinlar ve INDIRME SAYACINI korur.
+#
+# NEDEN VAR: GitHub yalnizca Release'e eklenen DOSYALARIN indirilmesini sayar.
+# Otomatik uretilen "Source code (zip)" ve "Code > Download ZIP" sayilmaz.
+#
+# NEDEN SURUM ARTIYOR: Bir Release silinip yeniden olusturulursa ya da asset'i
+# degistirilirse sayac SIFIRLANIR. Bu yuzden mevcut surume dokunulmaz; her
+# yayinda yeni surum acilir. Deponun TOPLAM indirme sayisi boylece hic
+# sifirlanmadan birikir (README'deki rozet bu toplami gosterir).
+
+name: Release yayinla
+
+on:
+  workflow_dispatch:
+    inputs:
+      surum:
+        description: 'Surum etiketi. Bos birakilirsa sonuncunun bir fazlasi (ornek: v1.1 -> v1.2)'
+        required: false
+        default: ''
+      aciklama:
+        description: 'Bu surumde ne degisti (tek satir)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+# Iki tetikleme ayni anda calisirsa ikisi de ayni sonraki surumu
+# hesaplar ve cakisma denetimi yaris penceresinde atlanir.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      # YAYIN KAPISI: ayrisma / ASCII / IOC denetimi. Kirmizi ise
+      # sonraki adimlar hic calismaz, Release cikmaz (fail-closed).
+      - name: Yayin kapisi - denetim
+        shell: pwsh
+        run: ./.github/kontrol.ps1
+
+      # --- Surum numarasini belirle ------------------------------------
+      # Elle verilmediyse en son Release etiketini bulup son sayiyi artirir.
+      # Hic Release yoksa v1.0 ile baslar.
+      - name: Surumu belirle
+        id: surum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Girdi kabuga GOMULMEZ, degisken olarak gecer: icindeki
+          # $(...) ya da tirnak kabukta calismasin diye.
+          ELLE_SURUM: ${{ inputs.surum }}
+        run: |
+          # SON her durumda hesaplanir: yoksa raporda "yok" yazilip
+          # yaniltici oluyordu (elle surum verildiginde de "yok" diyordu).
+          SON=$(gh release list --limit 1 --json tagName --jq '.[0].tagName // ""')
+          if [ -n "$ELLE_SURUM" ]; then
+            # BICIM DOGRULAMASI: etiket, asagida adim ciktisi olarak kabuk
+            # komutlarina girecek. Serbest metin kalirsa icindeki $(...)
+            # ya da tirnak orada calisir. Yalniz vN.N kabul edilir.
+            if ! printf '%s' "$ELLE_SURUM" | grep -Eq '^v[0-9]+\.[0-9]+$'; then
+              echo "HATA: surum bicimi gecersiz: '$ELLE_SURUM'" >&2
+              echo "Beklenen bicim: v1.3 gibi (vSAYI.SAYI)" >&2
+              exit 1
+            fi
+            YENI="$ELLE_SURUM"
+          elif [ -z "$SON" ]; then
+            YENI="v1.0"
+          else
+            ANA=$(echo "$SON" | sed 's/^v//' | cut -d. -f1)
+            ALT=$(echo "$SON" | sed 's/^v//' | cut -d. -f2)
+            YENI="v${ANA}.$((ALT + 1))"
+          fi
+          echo "etiket=$YENI" >> "$GITHUB_OUTPUT"
+          echo "Yayinlanacak surum: $YENI (en son Release: ${SON:-yok})"
+
+      # --- Ayni etiket zaten varsa dur ---------------------------------
+      # Sayac korunsun diye mevcut Release'e ASLA dokunulmaz.
+      - name: Cakisma denetimi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.surum.outputs.etiket }}" >/dev/null 2>&1; then
+            echo "HATA: ${{ steps.surum.outputs.etiket }} zaten var." >&2
+            echo "Mevcut Release silinirse indirme sayaci sifirlanir, bu yuzden" >&2
+            echo "uzerine yazilmaz. Surum alanini bos birakin ya da yeni bir" >&2
+            echo "numara verin." >&2
+            exit 1
+          fi
+
+      # --- Paketi hazirla ----------------------------------------------
+      # Pakette UST KLASOR YOK. Sebep: Windows Gezgini "Tumunu Ayikla" dedigi
+      # anda ZIP adiyla bir klasor acar; pakette ayrica ust klasor olsaydi
+      # cift ic ice klasor olusurdu. Dosyalar kokte oldugunda Gezgin'in actigi
+      # TEK klasor dogrudan "DotNet_Zafiyetleri_2026-main" adini tasir ve
+      # README'deki yollar birebir calisir.
+      # git archive yalniz TAKIPLI dosyalari alir; .gitattributes'taki
+      # export-ignore sayesinde .github ve .gitignore pakete girmez.
+      - name: Paketi hazirla
+        id: paket
+        run: |
+          DOSYA="DotNet_Zafiyetleri_2026-main.zip"
+          git archive --format=zip HEAD -o "$DOSYA"
+          echo "dosya=$DOSYA" >> "$GITHUB_OUTPUT"
+          echo "--- paket icerigi ---"
+          unzip -l "$DOSYA"
+
+      - name: Release olustur ve paketi ekle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Aciklama da kabuga gomulmez; serbest metin, enjeksiyona acik.
+          ACIKLAMA_GIRDI: ${{ inputs.aciklama }}
+        run: |
+          NOT="$ACIKLAMA_GIRDI"
+          if [ -z "$NOT" ]; then NOT="Ayrintilar icin README'ye bakin."; fi
+          cat > notlar.md <<EOF
+          $NOT
+
+          CVE-2026-142748 (NemesIIS) ve CVE-2026-105519 icin PowerShell arac seti.
+          IIS calistiran Windows Server filosunu 445/SMB uzerinden uzaktan olcer,
+          eksik yamayi kurar ve geride somuru izi arar. Olcemedigi sunucuyu asla
+          "temiz" yazmaz.
+
+          Paketi acin, klasor adi \`DotNet_Zafiyetleri_2026-main\` olacaktir;
+          README'deki yollar bu ada gore yazilmistir.
+
+          **Canli sunuculara uygulamadan once bir test ortaminda deneyin.**
+          Arac uzaktan guncelleme kurar ve sunucu yeniden baslatabilir.
+
+          Iz arama YUZEYSEL bir on sorgulamadir; bulgu cikmamasi temiz oldugunuz
+          anlamina gelmez. Ters proxy veya yuk dengeleyici arkasinda IP
+          karsilastirmasi kor calisir.
+
+          Ayrinti: https://dotnet-zafiyetleri-2026.vercel.app
+          MIT lisansli, bagimsiz bir calisma; Microsoft ile iliskisi yoktur.
+          EOF
+
+          gh release create "${{ steps.surum.outputs.etiket }}" \
+            "${{ steps.paket.outputs.dosya }}" \
+            --title "${{ steps.surum.outputs.etiket }}" \
+            --notes-file notlar.md \
+            --target "${{ github.sha }}"
+
+      # --- Sonucu dogrula ----------------------------------------------
+      - name: Toplam indirmeyi raporla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "--- bu surumun asset'i ---"
+          gh release view "${{ steps.surum.outputs.etiket }}" --json assets \
+            --jq '.assets[] | "\(.name)  indirme: \(.downloadCount)"'
+          echo "--- TUM surumlerin toplami ---"
+          gh api repos/${{ github.repository }}/releases \
+            --jq '[.[].assets[].download_count] | add // 0'

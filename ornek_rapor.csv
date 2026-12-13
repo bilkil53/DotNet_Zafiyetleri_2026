@@ -1,0 +1,8 @@
+"Sunucu","Genel Durum","NemesIIS (CVE-2026-142748) Durum (8 Aralik 2026)","NemesIIS (CVE-2026-142748) KB","CVE-2026-105519 Durum (10 Aralik 2026)","CVE-2026-105519 KB","Sistem Yeniden Baslatma Bekliyor","Erisim","IIS Kurulu","Isletim Sistemi","OS Build","Mimari","DotNet4","DotNet35"
+"ORNEK-WEB01","GUNCEL","GUNCEL","KB5137287 (Yuklu)","GUNCEL","KB5143584 (Yuklu)","YOK","OK (445)","True","Microsoft Windows Server 2022 Standard (20348)","20348.6019","x64","4.8.4813.0","2.0.50727.9192"
+"ORNEK-WEB02","1 ZAFIYET (105519)","GUNCEL","KB5137289 (Yuklu)","ZAFIYETLI","KB5143582","YOK","OK (445)","True","Microsoft Windows Server 2019 Standard (17763)","17763.9245","x64","4.8.4813.0","2.0.50727.9077"
+"ORNEK-APP01","2 ZAFIYET","ZAFIYETLI","KB5137289","ZAFIYETLI","KB5143582","YOK","OK (445)","True","Microsoft Windows Server 2019 Standard (17763)","17763.9245","x64","4.8.4805.0","2.0.50727.9077"
+"ORNEK-APP02","REBOOT BEKLIYOR","GUNCEL","KB5137287 (Yuklu)","KURULDU (reboot bekliyor)","KB5143584 (Yuklu)","VAR (yama kurulumu)","OK (445)","True","Microsoft Windows Server 2022 Standard (20348)","20348.5622","x64","4.8.4813.0","2.0.50727.9192"
+"ORNEK-SRV2025","2 ZAFIYET","ZAFIYETLI","KB5137282","ZAFIYETLI","KB5143580","YOK","OK (445)","True","Microsoft Windows Server 2025 Standard (26100)","26100.33296","x64","4.8.9290.0","Yok"
+"ORNEK-DC01","KAPSAM DISI","KAPSAM DISI (IIS Yok)","-","KAPSAM DISI (IIS Yok)","-","YOK","OK (445)","False","Microsoft Windows Server 2022 Standard (20348)","20348.6019","x64","-","-"
+"ORNEK-ESKI01","ERISILEMEDI","ERISILEMEDI","-","ERISILEMEDI","-","-","445 portu 5000 ms icinde yanit vermedi (kapali, firewall veya DNS)","False","-","-","-","-","-"

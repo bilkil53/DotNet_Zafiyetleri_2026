@@ -1,0 +1,33 @@
+# Her push'ta ve her PR'da yayin kapisini calistirir.
+# Burada kirmizi varsa Release yayinlanmamalidir; release.yml ayni
+# denetimi kendi icinde TEKRAR calistirir (fail-closed).
+
+name: Kontrol
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  denetim:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sozdizimi, ASCII ve IOC denetimi
+        shell: pwsh
+        run: ./.github/kontrol.ps1
+
+  # GERCEK PowerShell 5.1 ile ayni denetim. Hedef sunucularda 5.1 var;
+  # ubuntu'daki PS7 ayristiricisi bazi 7'ye ozgu sozdizimini kabul eder.
+  # windows-latest uzerinde "shell: powershell" Windows PowerShell 5.1'dir.
+  denetim-ps51:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ayni denetim, Windows PowerShell 5.1 ile
+        shell: powershell
+        run: |
+          $PSVersionTable.PSVersion
+          ./.github/kontrol.ps1

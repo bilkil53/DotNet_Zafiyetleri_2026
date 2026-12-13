@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="tr" data-type="software" data-radius="round" data-buttons="arrow" data-ground="dark" data-motion="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DotNet Zafiyetleri 2026 — Windows Server filosu için yama tarama aracı</title>
+<meta name="description" content="IIS çalıştıran Windows Server filonuzu iki zafiyet için uzaktan tarayan, eksik yamayı kuran ve geride sömürü izi arayan PowerShell araç seti.">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta name="theme-color" content="#080B11">
+<meta property="og:title" content="DotNet Zafiyetleri 2026">
+<meta property="og:description" content="IIS çalıştıran Windows Server filonuzu iki zafiyet için uzaktan tarayan PowerShell araç seti.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="yazitipi.css">
+<style>
+/* ---------- taban ---------- */
+*{box-sizing:border-box}
+html,body{margin:0}
+html{scroll-padding-top:0;scroll-behavior:auto;-webkit-text-size-adjust:100%}
+
+:root{
+  /* ritim belirteçleri */
+  --nav:72px; --padt:120px; --padb:72px; --gut:80px; --hgap:48px; --hpadb:64px; --bar:0px;
+  /* aralik olcegi */
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:24px; --s-6:32px; --s-7:48px; --s-8:64px; --s-9:96px; --s-10:128px;
+  /* zemin: koyu teknolojik */
+  --g-main:#080B11; --g-alt:#0C1118; --g-dark:#060910;
+  --ink:#E9EEF6; --muted:#949FB2; --line:rgba(150,180,230,.16); --line-soft:rgba(150,180,230,.08);
+  --action:#3B82F6; --on-action:#061018;
+  /* durum dili: raporun kendi sozlugu */
+  --ok:#3FD17A; --bad:#FF7E86; --wait:#F3C04A; --unk:#8E9AA8;
+  /* konsol: sayfadan bir ton acik ki yuzey ayrissin */
+  --u-bg:#0F1621; --u-border:#24324A; --u-line:#1B2635; --u-r:14px; --u-ink:#E7EBF0; --u-dim:#8E9AA8;
+  --u-ok:#3FD17A; --u-bad:#FF7E86; --u-wait:#F3C04A; --u-cy:#64D8D8;
+  --u-shadow:0 1px 0 rgba(150,190,255,.07) inset, 0 24px 64px rgba(0,0,0,.55);
+  /* yaziyuzu */
+  --sans:"Schibsted Grotesk",-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --display-weight:500;
+  --t-h1:72px; --t-h2:48px; --t-h3:28px; --t-lead:20px; --t-card:20px; --t-body:16px; --t-small:14px; --t-label:13px; --t-stat:38px;
+  --r-lg:24px; --r-md:16px; --r-sm:10px; --r-btn:10px;
+  --btn-h:44px;
+}
+@media (max-width:639px){
+  :root{--nav:56px; --padt:96px; --padb:48px; --gut:24px; --hgap:40px; --hpadb:24px;
+        --t-h1:38px; --t-h2:30px; --t-h3:24px; --t-lead:18px; --t-card:18px; --t-stat:28px}
+}
+
+body{background:var(--g-main);color:var(--ink);font-family:var(--sans);font-size:var(--t-body);
+     line-height:1.6;font-weight:400;-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;font-weight:var(--display-weight);letter-spacing:-.025em;line-height:1.06}
+h1{font-size:var(--t-h1)}
+h2{font-size:var(--t-h2);line-height:1.08}
+h3{font-size:var(--t-h3);line-height:1.2;letter-spacing:-.015em}
+p{margin:0}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono)}
+.measure{max-width:62ch}
+
+a{color:inherit}
+.link{color:var(--action);text-decoration:none;font-weight:500;background-image:linear-gradient(currentColor,currentColor);
+      background-size:0 1px;background-repeat:no-repeat;background-position:0 100%;padding-bottom:2px}
+.link:hover{background-size:100% 1px}
+@media (prefers-reduced-motion:no-preference){.link{transition:background-size .22s ease}}
+
+:focus-visible{outline:2px solid var(--action);outline-offset:3px;border-radius:2px}
+
+.skip-link{position:absolute;left:-9999px;top:0;z-index:40;background:var(--ink);color:var(--g-main);
+           padding:10px 16px;font-size:var(--t-small)}
+.skip-link:focus{left:0;top:0}
+
+/* ---------- cerceve ---------- */
+.wrap{width:min(100% - 2*var(--gut),1280px);margin-inline:auto}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--s-5)}
+@media (max-width:639px){.grid{grid-template-columns:minmax(0,1fr);gap:var(--s-3)}}
+/* DIKKAT: "grid-column: span 6" kisayolu bitisi auto birakir; uzerine
+   grid-column-start gelince genislik tek kolona duser. Bitis acikca yazilir. */
+.span-4{grid-column:auto / span 4}.span-5{grid-column:auto / span 5}.span-6{grid-column:auto / span 6}
+.start-7{grid-column-start:7}
+@media (max-width:1023px){
+  .span-4,.span-5,.span-6{grid-column:1 / -1}
+  .start-7{grid-column-start:1}
+}
+
+main>section,footer.closing{position:relative;height:calc(var(--h,1)*100svh);
+  padding-top:var(--padt);padding-bottom:calc(var(--padb) + var(--bar));overflow:hidden}
+@media (max-width:639px){main>section:not(.hero),footer.closing{height:calc(var(--hm,var(--h,1))*100lvh)}}
+section>.wrap,footer.closing>.wrap{position:relative;z-index:1;height:100%;display:flex;flex-direction:column}
+.section-head{margin-bottom:var(--s-7)}
+@media (max-width:639px){.section-head{margin-bottom:var(--s-6)}}
+.g-alt{background:var(--g-alt)}
+/* Teknolojik zemin: cok ince izgara, sayfanin altina serilir. */
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    linear-gradient(rgba(150,190,255,.032) 1px, transparent 1px) 0 0/100% 48px,
+    linear-gradient(90deg, rgba(150,190,255,.032) 1px, transparent 1px) 0 0/48px 100%;
+  mask-image:radial-gradient(120% 80% at 50% 0%, #000 35%, transparent 85%)}
+
+/* ---------- ust cubuk ---------- */
+header.nav{position:fixed;inset:0 0 auto 0;height:var(--nav);z-index:10;background:var(--g-main);
+           border-bottom:1px solid var(--line)}
+header.nav>.wrap{height:100%;display:flex;align-items:center;gap:var(--s-7)}
+.nav__logo{display:flex;align-items:center;gap:10px;min-height:44px;font-size:20px;font-weight:var(--display-weight);
+           letter-spacing:-.02em;text-decoration:none;white-space:nowrap}
+.mark{display:inline-grid;grid-template-columns:repeat(2,5px);gap:3px;flex:none}
+.mark i{display:block;width:5px;height:5px;border-radius:50%;background:var(--ink)}
+.mark i:nth-child(2){background:var(--ok)}.mark i:nth-child(3){background:var(--bad)}
+.nav__words{display:flex;gap:var(--s-6);margin-left:auto;align-items:center}
+.nav__words a{display:flex;align-items:center;min-height:44px;font-size:15px;font-weight:500;
+               text-decoration:none;color:var(--ink);white-space:nowrap}
+.nav__words a:hover{color:var(--action)}
+.yalniz-dar{display:none}
+.nav .btn{margin-left:var(--s-6)}
+@media (max-width:899px){.nav__words{display:none}.nav .btn{margin-left:auto}}
+
+/* ---------- dugmeler: "arrow" ---------- */
+.btn{display:inline-flex;align-items:center;gap:10px;height:var(--btn-h);padding:0 24px;border-radius:var(--r-btn);
+     font:500 16px/1 var(--sans);text-decoration:none;border:1px solid transparent;cursor:pointer;white-space:nowrap}
+.btn--primary{background:var(--action);color:var(--on-action)}
+.btn--secondary{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn--secondary:hover{border-color:var(--ink)}
+.btn svg{flex:none}
+@media (prefers-reduced-motion:no-preference){
+  .btn{transition:transform .16s ease,background-color .16s ease,border-color .16s ease}
+  .btn svg{transition:transform .22s cubic-bezier(.2,.7,.3,1)}
+  .btn:hover{transform:translateY(-2px)}
+  .btn:hover svg{transform:translateX(4px)}
+  .btn:active{transform:translateY(0)}
+}
+.btn-row{display:flex;gap:var(--s-3);flex-wrap:wrap}
+@media (max-width:639px){
+  .btn-row>.btn{width:100%;justify-content:center}
+  /* Ust seritteki dugme dar ekranda kisalir, tasmaz. */
+  .nav .btn{width:auto;padding-left:14px;padding-right:14px;font-size:14px}
+  .nav__logo{font-size:16px}
+  /* Dar ekranda kisa etiket GORUNUR olmali; yoksa dugmenin adi bos kaliyor. */
+  .yalniz-genis{display:none}
+  .yalniz-dar{display:inline}
+  header.nav>.wrap{gap:var(--s-4)}
+}
+
+/* ---------- hero: collage ---------- */
+.hero{height:100svh;padding-top:calc(var(--nav) + var(--hgap));padding-bottom:calc(var(--hpadb) + var(--bar))}
+.hero>.wrap{justify-content:flex-start}
+.hero .grid{align-items:start;flex:1;min-height:0}
+.hero__text{display:flex;flex-direction:column;align-items:flex-start}
+.hero h1{max-width:12ch}
+.hero__lead{font-size:var(--t-lead);line-height:1.5;color:var(--muted);margin-top:var(--s-5);max-width:34ch}
+.hero__fact{font-family:var(--mono);font-size:var(--t-small);color:var(--muted);margin-bottom:var(--s-4)}
+.hero .btn-row{margin-top:var(--s-7)}
+
+.frame{position:relative;border-radius:var(--r-lg);overflow:hidden;min-height:0}
+.frame--lit{background:linear-gradient(168deg,#111A27 0%,#0C131D 58%,#090F17 100%);
+  border:1px solid var(--line);box-shadow:0 0 0 1px rgba(59,130,246,.06), 0 40px 90px rgba(0,0,0,.5)}
+/* teknolojik zemin: ince izgara + mavi parilti, yalnizca cerceve icinde */
+.frame--lit::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(120% 90% at 78% 8%, rgba(59,130,246,.16), transparent 62%),
+    linear-gradient(rgba(150,190,255,.045) 1px, transparent 1px) 0 0/100% 32px,
+    linear-gradient(90deg, rgba(150,190,255,.045) 1px, transparent 1px) 0 0/32px 100%;
+  mask-image:linear-gradient(to bottom,#000 55%,transparent)}
+.hero .frame{height:100%;min-height:340px}
+.stage{position:absolute;inset:0}
+.stage--fade-b::after{content:"";position:absolute;inset:auto 0 0 0;height:72px;
+  background:linear-gradient(transparent,rgba(9,15,23,.92));pointer-events:none}
+
+/* konsol penceresi (urunun kendisi) */
+.win{position:absolute;left:40px;right:40px;top:40px;bottom:-72px;background:var(--u-bg);
+     border:1px solid var(--u-border);border-radius:var(--u-r);box-shadow:var(--u-shadow);overflow:hidden}
+.win__bar{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--u-line);
+          font:400 11.5px/1 var(--mono);color:var(--u-dim)}
+.win__dot{width:8px;height:8px;border-radius:50%;background:#333B44;flex:none}
+.win__body{padding:12px 14px 28px;font:400 12px/1.85 var(--mono);color:var(--u-ink);white-space:pre}
+.c-ok{color:var(--u-ok)}.c-bad{color:var(--u-bad)}.c-wait{color:var(--u-wait)}.c-cy{color:var(--u-cy)}.c-dim{color:var(--u-dim)}
+
+/* donen sonuc karti */
+/* Tarama ozeti: hero metin sutununun altinda yatay serit. Onceden cerceve
+   icinde yuzen bir karttI ve canli konsol metnini ortadan kesiyordu. */
+.ozet{list-style:none;margin:var(--s-7) 0 0;padding:var(--s-5) 0 0;border-top:1px solid var(--line);
+  display:flex;flex-wrap:wrap;gap:var(--s-3) var(--s-6);font-size:var(--t-small);color:var(--muted)}
+.ozet li{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.ozet b{font:500 var(--t-body)/1 var(--mono);color:var(--ink)}
+@media (max-width:639px){.ozet{gap:10px var(--s-5);margin-top:var(--s-6)}}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.dot--ok{background:var(--ok)}.dot--bad{background:var(--bad)}.dot--wait{background:var(--wait)}
+.dot--unk{background:transparent;border:1.5px dashed var(--unk)}
+
+/* ---------- app-frame ---------- */
+.app{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);flex:1;min-height:0;
+     background:var(--u-bg);border:1px solid var(--u-border);border-radius:var(--u-r);box-shadow:var(--u-shadow);overflow:hidden}
+.app__pane{position:relative;min-width:0;min-height:0;overflow:hidden}
+.app__pane+.app__pane{border-left:1px solid var(--u-line)}
+.app__pane::after{content:"";position:absolute;inset:auto 0 0 0;height:64px;
+  background:linear-gradient(transparent,var(--u-bg));pointer-events:none}
+.pane__bar{padding:10px 14px;border-bottom:1px solid var(--u-line);font:400 11.5px/1.4 var(--mono);color:var(--u-dim)}
+.pane__body{padding:6px 0 0}
+.srv{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--u-line)}
+.srv__name{font:500 12.5px/1.3 var(--mono);color:var(--u-ink);flex:1;min-width:0}
+.srv__sub{font:400 11.5px/1.3 var(--mono);color:var(--u-dim);display:block;font-weight:400}
+.chip{font:500 11px/1 var(--mono);padding:5px 9px;border-radius:999px;white-space:nowrap}
+.chip[data-s="ok"]{background:rgba(63,209,122,.14);color:var(--u-ok)}
+.chip[data-s="bad"]{background:rgba(255,126,134,.14);color:var(--u-bad)}
+.chip[data-s="wait"]{background:rgba(243,192,74,.14);color:var(--u-wait)}
+.chip[data-s="unk"]{background:rgba(142,154,168,.14);color:var(--u-dim)}
+.run{padding:12px 16px;font:400 12px/1.9 var(--mono);color:var(--u-ink);white-space:pre}
+.run b{font-weight:400}
+
+@media (min-width:1024px) and (max-width:1279px){.app{grid-template-columns:minmax(0,4fr) minmax(0,8fr)}}
+@media (max-width:1023px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .app__pane--list{max-height:236px}
+  .app__pane--list::after{display:none}
+  .app__pane+.app__pane{border-left:0;border-top:1px solid var(--u-line)}
+}
+@media (max-width:639px){
+  /* Telefonda iki panel de kalir: liste ustte kisa, cikti altta geri kalani doldurur. */
+  /* Dar ekranda konsol satiri kesilmez, dar terminalde oldugu gibi alt satira sarar. */
+  .win__body,.run{font-size:10.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .hero .win{left:14px;right:14px}
+  .app{grid-template-rows:auto minmax(0,1fr)}
+  .app__pane--list{display:block;max-height:30vh}
+  .app__pane--list::after{display:block}
+  .app__pane+.app__pane{border-top:1px solid var(--u-line)}
+}
+
+/* ---------- kartlar: steps ---------- */
+/* Uc kart ayni izgarayi paylasir (display:contents): metin iki satira tassa bile
+   paneller ayni hizada baslar. Receteye gore "farkli yukseklikte panel" hatadir. */
+.cards{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));
+       grid-template-rows:auto auto auto minmax(0,1fr);column-gap:var(--s-5);row-gap:0;flex:1;min-height:0}
+.card{display:contents}
+.cards>.card:nth-child(1)>*{grid-column:1 / span 4}
+.cards>.card:nth-child(2)>*{grid-column:5 / span 4}
+.cards>.card:nth-child(3)>*{grid-column:9 / span 4}
+.card>.card__num{grid-row:1}.card>h3{grid-row:2}
+.card>p:not(.card__num){grid-row:3}.card>.card__panel{position:relative;overflow:hidden}
+.card__panel{grid-row:4}
+@media (max-width:1023px){
+  .cards{grid-template-columns:minmax(0,1fr);grid-template-rows:none;row-gap:var(--s-6)}
+  .card{display:flex;flex-direction:column;min-width:0}
+  .cards>.card>*{grid-column:auto;grid-row:auto}
+}
+.card__num{font:500 var(--t-label)/1 var(--mono);color:var(--muted);margin-bottom:12px}
+.card h3{margin-bottom:10px}
+.card p{color:var(--muted);font-size:var(--t-body);line-height:1.6}
+.card__panel{margin-top:var(--s-5);flex:1;min-height:0;border-radius:var(--r-md);overflow:hidden;
+             background:var(--u-bg);border:1px solid var(--u-border);position:relative}
+.card__panel .run{padding:12px 14px;font-size:11.5px;line-height:1.85}
+.card__panel::after{content:"";position:absolute;inset:auto 0 0 0;height:96px;
+  background:linear-gradient(transparent,var(--u-bg));pointer-events:none}
+@media (prefers-reduced-motion:no-preference){
+  a.card{text-decoration:none;transition:transform .18s ease}
+  }
+
+/* ---------- split ---------- */
+.facts{margin-top:var(--s-5);border-top:1px solid var(--line)}
+.facts div{display:flex;justify-content:space-between;gap:var(--s-4);padding:12px 0;border-bottom:1px solid var(--line);
+           font-size:var(--t-body)}
+.facts b{font-weight:500}
+.facts span{font-family:var(--mono);color:var(--muted);text-align:right}
+/* Izgarada metin sutunu kadar uzar; yoksa yukseklik alamayip 2 piksele cokuyor. */
+.split-frame{align-self:stretch;min-height:420px}
+/* Ilke bolumunde metin sutunu cerceveye gore ortalanir; alti bos kalmaz. */
+#ilke .grid>.span-5{align-self:center}
+
+/* ---------- kapanis ---------- */
+footer.closing{background:var(--g-main);padding-left:8px;padding-right:8px}
+.closing__slab{background:
+    radial-gradient(90% 70% at 15% 0%, rgba(59,130,246,.18), transparent 60%),
+    linear-gradient(168deg,#111A27 0%,#0C131D 62%,#080D14 100%);
+  border:1px solid var(--line);border-radius:var(--r-lg);height:100%;
+  padding:var(--padt) 0 var(--padb);display:flex;flex-direction:column}
+/* Baslik ust, buyuk sozcuk orta, kunye alt: icerik slab'i bastan basa doldurur. */
+.closing__slab>.wrap{flex:1;min-height:0;display:flex;flex-direction:column;
+  justify-content:space-between;gap:var(--s-6)}
+.closing__head{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--s-7);flex-wrap:wrap}
+.closing__head h2{max-width:15ch;flex:1 1 300px;min-width:0}
+/* Test ortami uyarisi: kapanista, buyuk sozcukten once; uyari rengiyle ayrisir. */
+.closing__not{max-width:62ch;font-size:var(--t-body);line-height:1.6;color:var(--muted);
+  border-left:2px solid var(--wait);padding-left:var(--s-4)}
+.closing__not b{color:var(--ink);font-weight:500}
+/* Ilke bolumundeki uyari: kapanistaki serit ile ayni dil. */
+.uyari{margin-top:var(--s-5);font-size:var(--t-small);line-height:1.6;color:var(--muted);
+  border-left:2px solid var(--wait);padding-left:var(--s-4);max-width:52ch}
+.uyari b{color:var(--ink);font-weight:500}
+.closing__word{font-weight:var(--display-weight);letter-spacing:-.045em;line-height:.92;
+  /* Tek satir olcusu panelin ic genisliginden (4 x gut) turetilir; 7.8
+     karakter-orani ile panelden asla tasmaz. Dar ekranda alttaki kural devralir. */
+  font-size:min(142px, calc((100vw - 4*var(--gut) - 40px) / 7.8));margin:0;white-space:nowrap}
+.closing__dir{display:flex;justify-content:space-between;gap:var(--s-7);flex-wrap:wrap;
+  border-top:1px solid var(--line);padding-top:var(--s-5);margin:0;
+  font-size:var(--t-small);color:var(--muted)}
+.closing__dir a{text-decoration:none}
+.closing__dir a:hover{color:var(--ink)}
+.closing__dir ul{list-style:none;margin:0;padding:0;display:flex;gap:var(--s-5);flex-wrap:wrap}
+/* Dar + dikey ekranda tek satir sozcuk genislige sikisip kuculuyor (390px'de
+   basliktan kucuk kaliyordu) ve panelin ortasi bos kaliyordu. Orada iki satira
+   bolunur: olcu once genislikten ("Zafiyetleri" 4.2em, %5 pay ile 4.4),
+   sonra yukseklikten (dikey butce: panel ic yuksekligi eksi sabit bloklar)
+   sinirlanir; 26px taban yaziyi hic yok olmaktan korur. */
+@media (max-width:639px), (min-width:640px) and (max-width:1023px) and (min-height:1000px){
+  .closing__word{white-space:pre-line;
+    font-size:max(26px, min(142px, calc((100vw - 4*var(--gut) - 40px) / 4.4), calc(54svh - 397px)))}
+}
+/* Alcak pencerede (ornegin 1366x650 dizustu) panelin ust uste binen dikey
+   dolgulari 384 piksel tutuyor ve bolum tek ekrani asiyordu; dolgu kisalir. */
+@media (max-height:820px){
+  /* Ust dolgu sabit cubugun altinda kalmali: cubuk yuksekligi + bir aralik. */
+  footer.closing{padding-top:calc(var(--nav) + var(--s-5));padding-bottom:var(--s-7)}
+  .closing__slab{padding-top:var(--s-7);padding-bottom:var(--s-6)}
+}
+/* Dar ekranda kunye satiri iki satira sariyor ve icerik panelden tasiyordu;
+   kapanis panelinin dikey bosluklari kisaltilarak sigdirilir. */
+@media (max-width:1279px){
+  .closing__slab{padding-top:var(--s-8);padding-bottom:var(--s-6)}
+  .closing__not{font-size:var(--t-small)}
+}
+/* Guvenlik agi: cok kisa ekranlarda icerik yine sigmazsa bolum kesmek yerine uzar.
+   Kesilen bir uyari, bir ekrani asan bir bolumden daha kotudur. */
+/* height:auto iken yuzdeli min-height cozulemiyor ve panel icerige cokuyordu;
+   kolon flex ile cocuklar min-height'i doldurur, icerik sigmazsa bolum uzar. */
+footer.closing{height:auto;min-height:calc(var(--h,1)*100svh);display:flex;flex-direction:column}
+@media (max-width:639px){footer.closing{min-height:calc(var(--hm,var(--h,1))*100lvh)}}
+footer.closing>.wrap{height:auto;flex:1 0 auto}
+.closing__slab{height:auto;flex:1 0 auto}
+@media (max-width:400px){.nav__logo{font-size:15px}.nav__logo .yil{display:none}}
+@media (max-width:639px){
+  footer.closing{padding-left:0;padding-right:0}
+  .closing__slab{border-radius:var(--r-lg)}
+}
+
+/* ---------- hareket ---------- */
+@media (prefers-reduced-motion:no-preference){
+  [data-enter] .m-up{opacity:0;transform:translateY(14px);animation:up .62s cubic-bezier(.2,.7,.3,1) forwards}
+  [data-enter] .m-up:nth-child(2){animation-delay:.07s}
+  [data-enter] .m-up:nth-child(3){animation-delay:.13s}
+  [data-enter] .m-up:nth-child(4){animation-delay:.19s}
+  [data-enter] .m-frame{opacity:0;animation:fade .7s ease .18s forwards}
+  @keyframes up{to{opacity:1;transform:none}}
+  @keyframes fade{to{opacity:1}}
+  /* Tek dongu, sonsuz degil: yuklenince bir kez oynar, uzerine gelince bastan.
+     Boylece 5 sn'yi asan surekli hareket ve duraklatma dugmesi gerekmez. */
+  .ln{display:block}
+  .play .ln{opacity:0;animation:ln .34s ease forwards}
+  .play .ln:nth-child(1){animation-delay:.10s}  .play .ln:nth-child(2){animation-delay:.24s}
+  .play .ln:nth-child(3){animation-delay:.36s}  .play .ln:nth-child(4){animation-delay:.47s}
+  .play .ln:nth-child(5){animation-delay:.57s}  .play .ln:nth-child(6){animation-delay:.66s}
+  .play .ln:nth-child(7){animation-delay:.74s}  .play .ln:nth-child(8){animation-delay:.81s}
+  .play .ln:nth-child(9){animation-delay:.88s}  .play .ln:nth-child(10){animation-delay:.94s}
+  .play .ln:nth-child(n+11){animation-delay:1.02s}
+  @keyframes ln{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+  /* sonuc karti olcum bitince gelir, noktalar bir kez nabiz atar */
+  @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+  @keyframes nabiz{0%{box-shadow:0 0 0 0 currentColor}60%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+  .dot--ok{color:rgba(19,107,54,.5)}.dot--bad{color:rgba(174,36,31,.5)}
+  .dot--wait{color:rgba(138,83,0,.5)}.dot--unk{color:rgba(108,106,102,.45)}
+
+  /* sunucu listesi: siradaki satir kisa bir an isaretlenir */
+  .play .srv{opacity:0;animation:ln .3s ease forwards}
+  .play .srv:nth-child(n){animation-delay:calc(.06s * var(--i,0) + .2s)}
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#top">İçeriğe geç</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="nav__logo" href="#top"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>DotNet Zafiyetleri<span class="yil"> 2026</span></a>
+    <nav class="nav__words" aria-label="Sayfa içi gezinme">
+      <a href="#rapor">Rapor</a>
+      <a href="#adimlar">Adımlar</a>
+      <a href="#ilke">İlke</a>
+    </nav>
+    <a class="btn btn--primary" href="https://github.com/bilkil53/DotNet_Zafiyetleri_2026"><span class="yalniz-genis">GitHub deposunu aç</span><span class="yalniz-dar">Depoyu aç</span>
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9"/><path d="M8.5 4.5 12 8l-3.5 3.5"/></svg>
+    </a>
+  </div>
+</header>
+
+<main id="top" tabindex="-1">
+
+  <section class="hero" data-enter style="--h:1;--hm:1">
+    <div class="wrap">
+      <div class="grid">
+        <div class="hero__text span-5">
+          <p class="hero__fact m-up">CVE-2026-142748 · CVE-2026-105519</p>
+          <h1 class="m-up">IIS sunucuları için yama tarama aracı</h1>
+          <p class="hero__lead m-up">Filodaki her Windows Server'ı uzaktan ölçer, eksik güncellemeyi kurar ve geride sömürü izi arar. Aynı anda beş sunucu ölçülür; WinRM değil, tek bir port yeter.</p>
+          <div class="btn-row m-up">
+            <a class="btn btn--primary" href="#adimlar">Adımları gör
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9"/><path d="M8.5 4.5 12 8l-3.5 3.5"/></svg>
+            </a>
+          </div>
+          <ul class="ozet m-up" aria-label="Tarama özeti: 24 sunucu">
+            <li><span class="dot dot--ok"></span><b>14</b> güncel</li>
+            <li><span class="dot dot--bad"></span><b>6</b> zafiyetli</li>
+            <li><span class="dot dot--wait"></span><b>2</b> yeniden başlatma bekliyor</li>
+            <li><span class="dot dot--unk"></span><b>1</b> kapsam dışı</li>
+            <li><span class="dot dot--unk"></span><b>1</b> erişilemedi</li>
+          </ul>
+        </div>
+
+        <div class="frame frame--lit span-6 start-7 m-frame" data-ui-loop>
+          <div class="stage stage--fade-b">
+            <div class="win" role="img" aria-label="Tarama penceresi: 24 sunucunun sekizi ekranda; özet 14 güncel, 6 zafiyetli, 2 yeniden başlatma bekliyor, 1 kapsam dışı, 1 erişilemedi">
+              <div class="win__bar"><span class="win__dot"></span>DotNet_1_Tarama.ps1</div>
+              <div class="win__body"><span class="ln c-cy">[*] Tarama basliyor: ayni anda en fazla 5 sunucu</span><span class="ln c-ok">[ 1/24] ORNEK-WEB01   -> GUNCEL</span><span class="ln c-bad">[ 2/24] ORNEK-WEB02   -> 1 ZAFIYET (105519)</span><span class="ln c-ok">[ 3/24] ORNEK-WEB03   -> GUNCEL</span><span class="ln c-bad">[ 4/24] ORNEK-APP01   -> 2 ZAFIYET</span><span class="ln c-wait">[ 5/24] ORNEK-APP02   -> REBOOT BEKLIYOR</span><span class="ln c-ok">[ 6/24] ORNEK-SQL01   -> GUNCEL</span><span class="ln c-bad">[ 7/24] ORNEK-SQL02   -> 1 ZAFIYET</span><span class="ln c-dim">[ 9/24] ORNEK-DC01    -> KAPSAM DISI (IIS yok)</span><span class="ln c-dim">[14/24] ORNEK-ESKI01  -> ERISILEMEDI</span><span class="ln c-cy">[i] Rapor: DotNet_Kontrol_Raporu.csv</span><span class="ln">&nbsp;</span><span class="ln c-cy">===== TARAMA OZETI (24 sunucu) =====</span><span class="ln c-bad">     6 sunucu   ZAFIYETLI</span><span class="ln c-wait">     2 sunucu   REBOOT BEKLIYOR</span><span class="ln c-dim">     1 sunucu   ERISILEMEDI</span><span class="ln c-dim">     1 sunucu   KAPSAM DISI</span><span class="ln c-ok">    14 sunucu   GUNCEL</span><span class="ln">&nbsp;</span><span class="ln c-cy">[i] Rapor yazildi: 24 satir</span><span class="ln c-dim">    DotNet_Kontrol_Raporu.csv</span><span class="ln c-dim">    sonuc klasorune kondu</span><span class="ln">&nbsp;</span><span class="ln c-cy">[i] Sonraki adim</span><span class="ln c-dim">    DotNet_2_Yamalama.ps1 yalniz</span><span class="ln c-dim">    zafiyetli 6 sunucuya gider</span><span class="ln c-dim">    yeniden baslatmayi ayrica sorar</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="rapor" class="g-alt" style="--h:1;--hm:1">
+    <div class="wrap">
+      <div class="grid section-head">
+        <h2 class="span-5">Her sunucu, iki zafiyet için ayrı ayrı</h2>
+        <p class="span-6 start-7 muted measure">Araç listeyi okur, her makineye sırayla bağlanır ve iki zafiyeti ayrı ölçer. Ölçtüğünü ekranda ve CSV raporunda aynı sözcüklerle yazar.</p>
+      </div>
+      <div class="app" role="img" aria-label="Araç penceresi: solda sunucu listesi, sağda o sunucunun ölçüm çıktısı">
+        <div class="app__pane app__pane--list">
+          <div class="pane__bar">sunucular.txt · 24 kayıt</div>
+          <div class="pane__body">
+            <div class="srv"><span class="srv__name">ORNEK-WEB01<span class="srv__sub">4.8.4813.0 · 17763.9625</span></span><span class="chip" data-s="ok">güncel</span></div>
+            <div class="srv"><span class="srv__name">ORNEK-WEB02<span class="srv__sub">4.8.4813.0 · 17763.9245</span></span><span class="chip" data-s="bad">zafiyetli</span></div>
+            <div class="srv"><span class="srv__name">ORNEK-APP01<span class="srv__sub">4.8.4800.0 · 17763.9245</span></span><span class="chip" data-s="bad">zafiyetli</span></div>
+            <div class="srv"><span class="srv__name">ORNEK-APP02<span class="srv__sub">4.8.4813.0 · 20348.5622</span></span><span class="chip" data-s="wait">yeniden başlatma</span></div>
+            <div class="srv"><span class="srv__name">ORNEK-SQL01<span class="srv__sub">4.8.4813.0 · 20348.6019</span></span><span class="chip" data-s="ok">güncel</span></div>
+            <div class="srv"><span class="srv__name">ORNEK-DC01<span class="srv__sub">IIS kurulu değil</span></span><span class="chip" data-s="unk">kapsam dışı</span></div>
+            <div class="srv"><span class="srv__name">ORNEK-SRV2025<span class="srv__sub">4.8.9366.0 · 26100.33296</span></span><span class="chip" data-s="bad">zafiyetli</span></div>
+            <div class="srv"><span class="srv__name">ORNEK-ESKI01<span class="srv__sub">445 yanıt vermedi</span></span><span class="chip" data-s="unk">erişilemedi</span></div>
+            <div class="srv"><span class="srv__name">ORNEK-FS01<span class="srv__sub">4.8.4813.0 · 17763.9625</span></span><span class="chip" data-s="ok">güncel</span></div>
+            <div class="srv"><span class="srv__name">ORNEK-RDS01<span class="srv__sub">4.8.4800.0 · 17763.9625</span></span><span class="chip" data-s="bad">zafiyetli</span></div>
+            <div class="srv"><span class="srv__name">ORNEK-MON01<span class="srv__sub">4.8.4813.0 · 20348.6019</span></span><span class="chip" data-s="ok">güncel</span></div>
+            <div class="srv"><span class="srv__name">ORNEK-PRX01<span class="srv__sub">4.8.4813.0 · 17763.9625</span></span><span class="chip" data-s="ok">güncel</span></div>
+            <div class="srv"><span class="srv__name">ORNEK-BCK01<span class="srv__sub">4.8.4800.0 · 20348.5622</span></span><span class="chip" data-s="wait">yeniden başlatma</span></div>
+            <div class="srv"><span class="srv__name">ORNEK-SRV18<span class="srv__sub">4.8.4800.0 · 17763.9245</span></span><span class="chip" data-s="bad">zafiyetli</span></div>
+            <div class="srv"><span class="srv__name">ORNEK-SRV19<span class="srv__sub">4.8.4813.0 · 17763.9625</span></span><span class="chip" data-s="ok">güncel</span></div>
+          </div>
+        </div>
+        <div class="app__pane app__pane--open">
+          <div class="pane__bar">ORNEK-APP01 · ölçüm çıktısı</div>
+          <div class="run"><span class="c-cy">  Sunucu                 :</span> ORNEK-APP01
+<span class="c-cy">  Genel Durum            :</span> <span class="c-bad">2 ZAFIYET</span>
+<span class="c-cy">  NemesIIS Durum         :</span> <span class="c-bad">ZAFIYETLI</span>
+<span class="c-cy">  NemesIIS Yama         :</span> <span class="c-bad">EKSIK</span>
+<span class="c-cy">  CVE-2026-105519 Durum  :</span> <span class="c-bad">ZAFIYETLI</span>
+<span class="c-cy">  CVE-2026-105519 Yama  :</span> <span class="c-bad">EKSIK</span>
+<span class="c-cy">  Reboot Bekliyor        :</span> <span class="c-dim">YOK</span>
+<span class="c-cy">  Isletim Sistemi        :</span> <span class="c-dim">Windows Server 2019 (17763)</span>
+<span class="c-cy">  OS Build               :</span> <span class="c-dim">17763.9245</span>
+<span class="c-cy">  DotNet4                :</span> <span class="c-dim">4.8.4800.0</span>
+<span class="c-cy">  DotNet35               :</span> <span class="c-dim">2.0.50727.9077</span>
+<span class="c-cy">  Erisim                 :</span> <span class="c-dim">OK (445/SMB)</span>
+<span class="c-cy">  Olcum                  :</span> <span class="c-dim">64-bit ve 32-bit kopyalarin en dusugu</span>
+<span class="c-cy">  Rapor                  :</span> <span class="c-dim">DotNet_Kontrol_Raporu.csv</span>
+<span class="c-cy">  Mimari                 :</span> <span class="c-dim">x64</span>
+<span class="c-cy">  IIS Kurulu             :</span> <span class="c-dim">True</span>
+<span class="c-cy">  Son Olcum              :</span> <span class="c-dim">12.12.2026 16:08</span>
+
+<span class="c-dim">  --- yapilacak ---</span>
+<span class="c-wait">  Eksik:</span> <span class="c-dim">.NET Framework guncellemesi</span>
+<span class="c-wait">  Eksik:</span> <span class="c-dim">Windows guncellemesi</span>
+<span class="c-dim">  Paket klasorunden kurulur.</span>
+<span class="c-dim">  Kurulum sonrasi yeniden olculur.</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="adimlar" style="--h:1;--hm:2">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Üç betik, üç adım</h2>
+      </div>
+      <div class="cards">
+        <article class="card">
+          <p class="card__num">01 · DotNet_1_Tarama.ps1</p>
+          <h3>Filoyu ölçer</h3>
+          <p>Hiçbir şey kurmaz. Yarıda kalırsa kaldığı yerden sürer.</p>
+          <div class="card__panel">
+            <div class="run"><span class="c-cy">[*] 24 sunucu</span>
+<span class="c-ok">[1/24] ORNEK-WEB01 -> GUNCEL</span>
+<span class="c-bad">[2/24] ORNEK-WEB02 -> 1 ZAFIYET</span>
+<span class="c-ok">[3/24] ORNEK-WEB03 -> GUNCEL</span>
+<span class="c-bad">[4/24] ORNEK-APP01 -> 2 ZAFIYET</span>
+<span class="c-wait">[5/24] ORNEK-APP02 -> REBOOT</span>
+<span class="c-ok">[6/24] ORNEK-SQL01 -> GUNCEL</span>
+<span class="c-bad">[7/24] ORNEK-SQL02 -> 1 ZAFIYET</span>
+<span class="c-ok">[8/24] ORNEK-FS01  -> GUNCEL</span>
+<span class="c-dim">[9/24] ORNEK-DC01  -> KAPSAM DISI</span>
+<span class="c-ok">[10/24] ORNEK-DC02 -> GUNCEL</span>
+<span class="c-bad">[11/24] ORNEK-RDS01 -> 1 ZAFIYET</span>
+<span class="c-ok">[12/24] ORNEK-EXC01 -> GUNCEL</span>
+<span class="c-ok">[13/24] ORNEK-PRX01 -> GUNCEL</span>
+<span class="c-dim">[14/24] ORNEK-ESKI01 -> ERISILEMEDI</span>
+<span class="c-ok">[15/24] ORNEK-MON01 -> GUNCEL</span>
+<span class="c-bad">[16/24] ORNEK-RDS02 -> 1 ZAFIYET</span>
+<span class="c-ok">[17/24] ORNEK-APP03 -> GUNCEL</span>
+<span class="c-ok">[18/24] ORNEK-WEB04 -> GUNCEL</span>
+<span class="c-bad">[19/24] ORNEK-SRV18 -> 2 ZAFIYET</span>
+<span class="c-ok">[20/24] ORNEK-SRV19 -> GUNCEL</span>
+<span class="c-wait">[21/24] ORNEK-BCK01 -> REBOOT</span></div>
+          </div>
+        </article>
+        <article class="card">
+          <p class="card__num">02 · DotNet_2_Yamalama.ps1</p>
+          <h3>Eksik yamayı kurar</h3>
+          <p>Yalnız zafiyetli sunuculara. Yeniden başlatmayı ayrıca sorar.</p>
+          <div class="card__panel">
+            <div class="run"><span class="c-cy">[&gt;] ORNEK-WEB02 basladi</span>
+<span class="c-ok">[OK] Windows yamasi kuruldu</span>
+<span class="c-dim">     yeniden baslatma gerekiyor</span>
+<span class="c-wait">[?] Yeniden baslatilsin mi?</span>
+<span class="c-dim">     (60 sn uyarili, E/H): e</span>
+<span class="c-ok">[OK] Komut gonderildi</span>
+<span class="c-dim">     60 sn sonra, geri alinabilir</span>
+<span class="c-cy">[&gt;] ORNEK-APP01 basladi</span>
+<span class="c-ok">[OK] .NET yamasi kuruldu</span>
+<span class="c-ok">[OK] Windows yamasi kuruldu</span>
+<span class="c-cy">[i] Kurulum sonrasi yeniden olcum</span>
+<span class="c-ok">[OK] ORNEK-APP01 -> GUNCEL</span>
+<span class="c-cy">[i] Tur suresi: 16 dk 12 sn</span>
+<span class="c-dim">     ortalama 12 dk 4 sn / sunucu</span>
+<span class="c-dim">     ayni anda en fazla 2 sunucu</span>
+<span class="c-cy">[&gt;] ORNEK-SQL02 basladi</span>
+<span class="c-ok">[OK] .NET yamasi kuruldu</span>
+<span class="c-wait">[?] Yeniden baslatilsin mi?</span>
+<span class="c-dim">     (60 sn uyarili, E/H): h</span>
+<span class="c-wait">[!] ORNEK-SQL02 -> REBOOT BEKLIYOR</span>
+<span class="c-dim">     bakim penceresinde elle</span></div>
+          </div>
+        </article>
+        <article class="card">
+          <p class="card__num">03 · DotNet_3_Iz_Arama.ps1</p>
+          <h3>Sömürü izi arar</h3>
+          <p>Salt okunur ön eleme. Bakamadığı kaynağı açıkça yazar.</p>
+          <div class="card__panel">
+            <div class="run"><span class="c-cy">=== SONUC ===</span>
+<span class="c-wait">  ORNEK-WEB02      BILINMIYOR+EKSIK</span>
+<span class="c-wait">                   3 kaynak okunamadi</span>
+<span class="c-wait">                   'temiz' DENEMEZ</span>
+<span class="c-ok">  ORNEK-WEB03      TEMIZ</span>
+<span class="c-ok">                   bakilan her yer temiz</span>
+<span class="c-dim">  ORNEK-APP01      KAPSAM DISI</span>
+<span class="c-dim">                   IIS yok, hedef degil</span>
+<span class="c-dim">&nbsp;</span>
+<span class="c-wait">  Bu arac YETMEZ. Her sunucunun</span>
+<span class="c-wait">  HUKUM satirinda hangi araclarla</span>
+<span class="c-wait">  devam edilecegi yazili.</span>
+<span class="c-wait">  Yama tek basina yetmez:</span>
+<span class="c-wait">  machineKey dondurulmelidir.</span>
+<span class="c-dim">&nbsp;</span>
+<span class="c-cy">--- CSV raporunun ilk satiri ---</span>
+<span class="c-dim">  Sunucu : ORNEK-WEB02</span>
+<span class="c-dim">  Kaynak : HUKUM</span>
+<span class="c-wait">  Seviye : BILINMIYOR+EKSIK</span>
+<span class="c-dim">  Tur    : SONUC: 3 kaynak okunamadi,</span>
+<span class="c-dim">           bakilacak kayit yoktu -</span>
+<span class="c-dim">           'temiz' DENEMEZ</span></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="ilke" class="g-alt" style="--h:1;--hm:1">
+    <div class="wrap">
+      <div class="grid" style="flex:1;min-height:0;align-items:start">
+        <div class="span-5">
+          <h2>Ölçemediğini güncel yazmaz</h2>
+          <p class="muted measure" style="margin-top:var(--s-5)">Bir tarama aracında en tehlikeli hata, ulaşamadığı makineyi temiz göstermektir. Ölçüm yapılamadıysa sonuç olumlu değil, belirsiz yazılır.</p>
+          <div class="facts">
+            <div><b>Önce test ortamı</b><span>canlıdan önce denenir</span></div>
+            <div><b>İz arama</b><span>yüzeysel ön sorgulama</span></div>
+            <div><b>Bilinen saldırgan IP</b><span>41 adres logda aranır</span></div>
+            <div><b>Erişilemeyen sunucu</b><span>ayrı sayılır</span></div>
+            <div><b>Kurulum sonrası</b><span>yeniden ölçülür</span></div>
+            <div><b>Eski rapor</b><span>reddedilir</span></div>
+          </div>
+          <p class="uyari">İz arama sonuçları <b>yüzeysel bir ön sorgulamadır</b>. Bulgu çıkmaması temiz olduğunuz anlamına gelmez; asıl sonuç için EDR kayıtları, Sysmon ve tam log analizi gibi ayrıntılı kontroller gerekir.</p>
+        </div>
+        <div class="frame frame--lit span-6 start-7 split-frame">
+          <div class="stage stage--fade-b">
+            <div class="win" style="top:56px;bottom:-56px">
+              <div class="win__bar"><span class="win__dot"></span>kapanış özeti</div>
+              <div class="win__body"><span class="c-cy">===== TARAMA OZETI (24 sunucu) =====</span>
+<span class="c-bad">     6 sunucu   ZAFIYETLI</span>
+<span class="c-wait">     2 sunucu   REBOOT BEKLIYOR</span>
+<span class="c-dim">     1 sunucu   ERISILEMEDI</span>
+<span class="c-dim">     1 sunucu   KAPSAM DISI</span>
+<span class="c-ok">    14 sunucu   GUNCEL</span>
+
+<span class="c-wait">[!] 1 sunucu olculemedi.</span>
+<span class="c-wait">    Rapor yesile donmedi.</span>
+<span class="c-dim">&nbsp;</span>
+<span class="c-dim">    ORNEK-ESKI01 -> ERISILEMEDI</span>
+<span class="c-dim">    sebep : 445/SMB kapali</span>
+<span class="c-dim">    durum : BILINMIYOR</span>
+<span class="c-dim">    GUNCEL yazilmadi</span>
+<span class="c-dim">&nbsp;</span>
+<span class="c-dim">    ORNEK-DC01 -> KAPSAM DISI</span>
+<span class="c-dim">    sebep : IIS kurulu degil</span>
+<span class="c-dim">    zafiyet sayilmadi</span>
+<span class="c-dim">&nbsp;</span>
+<span class="c-cy">[i] Hukum verilen : 22 / 24</span>
+<span class="c-cy">[i] Yesil yalniz olculene yazilir</span>
+<span class="c-dim">&nbsp;</span>
+<span class="c-dim">[i] Ayrinti: DotNet_Kontrol_Raporu.csv</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="closing" style="--h:1;--hm:1">
+  <div class="wrap" style="padding:0">
+    <div class="closing__slab">
+      <div class="wrap">
+        <div class="closing__head">
+          <h2>Kaynak kod ve karar tabloları depoda</h2>
+        </div>
+        <p class="closing__not">Canlı sunuculara uygulamadan önce bir <b>test ortamında</b> deneyin. Araç uzaktan güncelleme kurar ve sunucu yeniden başlatabilir.</p>
+        <p class="closing__word">DotNet
+Zafiyetleri</p>
+        <div class="closing__dir">
+          <ul>
+            <li><a href="#rapor">Rapor</a></li>
+            <li><a href="#adimlar">Adımlar</a></li>
+            <li><a href="#ilke">İlke</a></li>
+          </ul>
+          <p>İşinize yaradıysa depoya ⭐ verebilirsiniz. Bağımsız bir çalışmadır; Microsoft ile ilişkisi yoktur. MIT, 2026.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  // Azaltilmis hareket tercihinde hicbir sey oynamaz; icerik tam gorunur kalir.
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  // Listedeki satirlara sira numarasi: akis sirayla gelsin.
+  document.querySelectorAll(".app__pane--list .srv").forEach(function(e,i){ e.style.setProperty("--i", i); });
+
+  // Her gorsel kendi icinde bir kez oynar. Gozlemci yoksa hepsi dogrudan oynatilir.
+  var hedefler = document.querySelectorAll("[data-ui-loop], .app, .card__panel");
+  function oynat(el){ el.classList.remove("play"); void el.offsetWidth; el.classList.add("play"); }
+
+  if (!window.IntersectionObserver) { hedefler.forEach(oynat); return; }
+  var g = new IntersectionObserver(function(girisler,gg){
+    girisler.forEach(function(gir){ if (gir.isIntersecting){ oynat(gir.target); gg.unobserve(gir.target); } });
+  }, { threshold: .3 });
+  hedefler.forEach(function(el){
+    g.observe(el);
+    // Uzerine gelince bastan oynar (ev kurali 5).
+    el.addEventListener("mouseenter", function(){ oynat(el); });
+  });
+})();
+</script>
+</body>
+</html>

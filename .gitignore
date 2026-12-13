@@ -1,0 +1,24 @@
+# Kuruma ozel girdi ve ciktilar surum kontrolune girmez
+sunucular.txt
+paket_yolu.txt
+DotNet_Kontrol_Raporu_*.csv
+DotNet_Kontrol_Kurulum_Log_*.txt
+DotNet_Kontrol_Raporu_*_kismi.csv
+NemesIIS_Iz_Arama_*.csv
+*.msu
+
+# Tanitim sitesi artik DEPODA (site/): Vercel oradan yayinlar.
+# Vercel Root Directory = site. Eski kopya disarida kalir.
+site_eski/
+
+# Cikti klasoru: raporlar, loglar ve ara dosyalar (kurum verisi icerir)
+sonuc/
+*.tmp
+*.kismi
+
+# Yerel esitleme yardimcilari: kullanicinin klasorunde durur, depoda izlenmez
+# (izlenseydi pull bunlari ezer ve "elle degistirilmis dosya" uyarisi cikardi)
+Senkron_Kur.ps1
+Durum.ps1
+Guncelle.ps1
+scriptler_eski_*/
