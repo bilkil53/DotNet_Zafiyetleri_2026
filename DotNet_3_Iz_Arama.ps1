@@ -1238,12 +1238,16 @@ if ($lokalMod) {
                     ((Get-Date) - $is.Baslangic).TotalSeconds -gt ($izBeklemeSn + 180)) {
                     [void]$is.PS.BeginStop($null, $null)   # Dispose EDILMEZ: calisan pipeline'i beklerdi
                     [void]$takilanSunucular.Add($is.Sunucu)
-                    [void]$bulgular.Add([PSCustomObject]@{ Zaman = (Get-Date -Format "yyyy-MM-dd HH:mm:ss")
+                    $takildi = [PSCustomObject]@{ Zaman = (Get-Date -Format "yyyy-MM-dd HH:mm:ss")
                         Sunucu = $is.Sunucu; Kaynak = "Kapsam"; Seviye = "UYARI"
                         Tur = "arama isi takildi, TERK EDILDI"; Dosya = ""; Adet = 1
-                        Ornek = "Hedefe SMB erisimi donmus olabilir; artiklar tarama sonunda temizlenecek" })
+                        Ornek = "Hedefe SMB erisimi donmus olabilir; artiklar tarama sonunda temizlenecek" }
+                    [void]$bulgular.Add($takildi)
                     $sayac++
-                    Write-Host ("[{0}/{1}] {2} -> TAKILDI, terk edildi" -f $sayac, $toplam, $is.Sunucu) -ForegroundColor Red
+                    # Ilerleme satiri burada da TEK hukum fonksiyonundan gelir: ozetle ayni
+                    # Sev ve renk (BILINMIYOR+EKSIK, sari). Sebep kuyrukta ayrica yazilir.
+                    $h = Get-SunucuHukum $is.Sunucu @($takildi)
+                    Write-Host ("[{0}/{1}] {2,-24} -> {3,-25} TAKILDI, terk edildi" -f $sayac, $toplam, $is.Sunucu, $h.Sev) -ForegroundColor (Get-HukumRengi $h.Sev)
                     [void]$calisanlar.Remove($is)
                     continue
                 }
@@ -1272,7 +1276,7 @@ if ($lokalMod) {
                 # Eskiden bu satir ayri mantikta kalmisti: tek DUSUK gurultu
                 # kirmizi "INCELEYIN" goruyordu (2. tur denetim, Y-1).
                 $h = Get-SunucuHukum $is.Sunucu $cikti
-                Write-Host ("[{0}/{1}] {2,-24} -> {3,-22} {4}" -f $sayac, $toplam, $is.Sunucu, $h.Sev, (Get-HukumKuyrugu $h)) -ForegroundColor (Get-HukumRengi $h.Sev)
+                Write-Host ("[{0}/{1}] {2,-24} -> {3,-25} {4}" -f $sayac, $toplam, $is.Sunucu, $h.Sev, (Get-HukumKuyrugu $h)) -ForegroundColor (Get-HukumRengi $h.Sev)
                 $is.PS.Dispose()
                 [void]$calisanlar.Remove($is)
                 # ARA KAYIT: CSV yalniz dongu sonunda yazilsa Ctrl+C TUM filonun
@@ -1351,7 +1355,17 @@ $hukumlar = @($bulgular | Group-Object Sunucu | ForEach-Object { Get-SunucuHukum
 Write-Host ""
 Write-Host "=== SONUC ===" -ForegroundColor Cyan
 foreach ($x in $hukumlar) {
-    Write-Host ("  {0,-20} {1,-22} {2}" -f $x.Ad, $x.Sev, (Get-HukumKuyrugu $x)) -ForegroundColor (Get-HukumRengi $x.Sev)
+    Write-Host ("  {0,-20} {1,-25} {2}" -f $x.Ad, $x.Sev, (Get-HukumKuyrugu $x)) -ForegroundColor (Get-HukumRengi $x.Sev)
+}
+# --- TEMIZLIK EKSIK: hedefte kalan gecici servis ekranda gorunsun ---
+# NEDEN: "sc delete" iki kez basarisiz olursa hedefte SYSTEM yetkili gecici
+# servis kaydi kalir. Bu kapsam boslugu degildir (hukmu degistirmez), ama
+# yalniz CSV'de BILGI olarak durursa operator hic fark etmez.
+$temizlikEksik = @($bulgular | Where-Object { $_.Kaynak -eq "Temizlik" })
+if ($temizlikEksik.Count -gt 0) {
+    Write-Host ""
+    Write-Host "  TEMIZLIK EKSIK: $($temizlikEksik.Count) sunucuda gecici servis silinemedi (hukmu etkilemez, elle silin):" -ForegroundColor Yellow
+    foreach ($t in $temizlikEksik) { Write-Host ("    {0,-20} {1}" -f $t.Sunucu, $t.Ornek) -ForegroundColor Yellow }
 }
 Write-Host ""
 Write-Host "  Bu arac YETMEZ. Her sunucunun HUKUM satirinda hangi araclarla" -ForegroundColor Yellow

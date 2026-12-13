@@ -645,7 +645,7 @@ powershell -ExecutionPolicy Bypass -File C:\scripts\DotNet_Zafiyetleri_2026-main
 
 **Kod neden hedefte çalışıyor:** IIS logları çok büyük olabilir; SMB üzerinden okumak saatler sürerdi. Hedefte çalışır, yalnız **bulgular** (küçük JSON) geri döner.
 
-**Salt okunur çalışır.** Hedefte yalnız kendi geçici dosyasını (`DotNet_Iz_Arama_<ek>.ps1`, `DotNet_Iz_Sonuc_<ek>.json`) ve geçici servisini (`DotNet_IzSvc_<ek>`) oluşturur, işi bitince ikisini de siler. Her koşunun **kendine ait bir eki** vardır: böylece önceki turdan kalmış bir sonuç dosyası bu turun sonucu sanılamaz ve iki operatör aynı anda çalıştırdığında birbirinin dosyasını ezemez. Hiçbir servis, dosya, ayar veya kayıt değiştirmez, ağa istek atmaz, istismar kodu içermez. Varsayılan olarak **son 3 güne** bakar.
+**Salt okunur çalışır.** Hedefte yalnız kendi geçici dosyasını (`DotNet_Iz_Arama_<ek>.ps1`, `DotNet_Iz_Sonuc_<ek>.json`) ve geçici servisini (`DotNet_IzSvc_<ek>`) oluşturur, işi bitince ikisini de siler. Servis silinemezse ekran özetinde `TEMIZLIK EKSIK` satırıyla ve CSV'de `Temizlik` / `BILGI` kaydıyla bildirilir; hükmü değiştirmez, servisi elle silin. Her koşunun **kendine ait bir eki** vardır: böylece önceki turdan kalmış bir sonuç dosyası bu turun sonucu sanılamaz ve iki operatör aynı anda çalıştırdığında birbirinin dosyasını ezemez. Hiçbir servis, dosya, ayar veya kayıt değiştirmez, ağa istek atmaz, istismar kodu içermez. Varsayılan olarak **son 3 güne** bakar.
 
 Rapor adı lokal modda `DotNet_Iz_Arama_<sunucu>_<tarih>.csv`, uzak modda `DotNet_Iz_Arama_FILO_<tarih>.csv` olur; dosyalar `sonuc` klasörüne yazılır (klasör açılamazsa kök klasöre).
 
@@ -775,11 +775,11 @@ Script sayaç değil **hüküm** yazar. Hüküm tek bir yerde hesaplanır; taram
 
 ```
 === SONUC ===
-  ORNEK-WEB01          ORTA                   16 iz (Y0/O9/D7)
-  ORNEK-WEB02          BILINMIYOR+EKSIK       3 kaynak okunamadi -- 'temiz' DENEMEZ
-  ORNEK-DMZWEB01       DUSUK                  30 iz (Y0/O0/D30)
-  ORNEK-APP01          KAPSAM DISI            IIS kurulu degil, bu zafiyetin hedefi degil
-  ORNEK-WEB03          TEMIZ                  bakilan her yer temiz
+  ORNEK-WEB01          ORTA                      16 iz (Y0/O9/D7)
+  ORNEK-WEB02          BILINMIYOR+EKSIK          3 kaynak okunamadi -- 'temiz' DENEMEZ
+  ORNEK-DMZWEB01       DUSUK                     30 iz (Y0/O0/D30)
+  ORNEK-APP01          KAPSAM DISI               IIS kurulu degil, bu zafiyetin hedefi degil
+  ORNEK-WEB03          TEMIZ                     bakilan her yer temiz
 ```
 
 **Seviye** sütunu tek başına doğru okunacak şekilde kurulur; parçalar `+` ile birleşir:
@@ -794,7 +794,7 @@ Script sayaç değil **hüküm** yazar. Hüküm tek bir yerde hesaplanır; taram
 
 Excel'de `*EKSIK*` süzgeci kapsamı eksik **bütün** sunucuları tek seferde getirir. Seviye metninin alfabetik sırası ağırlık sırası değildir; sıralama için CSV'deki `HUKUM` satırlarının sırasını kullanın (zaten ağırlığa göre dizilidir).
 
-`HUKUM` satırının `Tur` alanı en ağır bulgunun türünü de yazar (örnek: `en agiri: BILINEN SALDIRGAN IP (HTTPERR)`), yani neyin doğrulanacağı satırdan okunur. `Adet` = iz sayısı + okunamayan kaynak sayısı.
+`HUKUM` satırının `Tur` alanı en ağır bulgunun türünü de yazar (örnek: `en agiri: BILINEN SALDIRGAN IP: <ip> (HTTPERR)`), yani neyin doğrulanacağı satırdan okunur. `Adet` = iz sayısı + okunamayan kaynak sayısı.
 
 `BILINMIYOR` bilinçlidir: ölçülemeyene temiz denmez.
 

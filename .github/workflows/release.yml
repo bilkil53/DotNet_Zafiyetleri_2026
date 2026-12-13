@@ -32,7 +32,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # GERCEK Windows PowerShell 5.1 kapisi. Hedef sunucularda 5.1 var; ubuntu'daki
+  # PowerShell 7 ayristiricisi 5.1'de calismayan bazi sozdizimini kabul eder.
+  # Bu is kirmiziysa "yayinla" hic baslamaz, Release cikmaz (fail-closed).
+  denetim-ps51:
+    runs-on: windows-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+      - name: Yayin kapisi - Windows PowerShell 5.1
+        shell: powershell
+        run: ./.github/kontrol.ps1
+
   yayinla:
+    needs: denetim-ps51
     runs-on: ubuntu-latest
     steps:
       - name: Depoyu al
