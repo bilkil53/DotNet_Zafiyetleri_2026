@@ -37,6 +37,9 @@ jobs:
   # Bu is kirmiziysa "yayinla" hic baslamaz, Release cikmaz (fail-closed).
   denetim-ps51:
     runs-on: windows-latest
+    # Yalniz okur: akis duzeyindeki contents:write bu ise gerekmez.
+    permissions:
+      contents: read
     steps:
       - name: Depoyu al
         uses: actions/checkout@v4
