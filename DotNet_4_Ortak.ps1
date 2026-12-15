@@ -346,19 +346,52 @@ function Get-SunucuListesi {
 
 
 # --- Fonksiyon: 445 portu kisa surede yanit veriyor mu? (kapali sunucuda 30 sn SMB beklemesini onler) ---
+# -Sebep ([ref]$degisken) verilirse basarisizligin nedeni yazilir:
+#   "DNS cozulemedi" / "baglanti reddedildi" / "zaman asimi" / diger soket hatasi.
+# 15 Aralik 2026 saha kosusu dersi: 82 sunucu tek tip "kapali, firewall veya DNS"
+# yazdi; neden ayrilmadigi icin sorunun ag mi ad cozumleme mi oldugu anlasilamadi.
+# Basarili yol degismedi; ad cozumlemesine YALNIZ zaman asiminda ayrica bakilir.
 function Test-Port445 {
-    param([string]$Hedef, [int]$ZamanAsimiMs = 2000)
+    param([string]$Hedef, [int]$ZamanAsimiMs = 2000, $Sebep = $null)
+    $neden = ""
     $istemci = New-Object System.Net.Sockets.TcpClient
+    $deneme = $null
     try {
         $deneme = $istemci.BeginConnect($Hedef, 445, $null, $null)
-        if ($deneme.AsyncWaitHandle.WaitOne($ZamanAsimiMs) -and $istemci.Connected) {
-            $istemci.EndConnect($deneme); return $true
+        if ($deneme.AsyncWaitHandle.WaitOne($ZamanAsimiMs)) {
+            # Deneme bitti: ya baglandi ya da EndConnect gercek hatayi firlatir
+            $istemci.EndConnect($deneme)
+            if ($istemci.Connected) { return $true }
+            $neden = "baglanti kurulamadi"
+        } else {
+            # Zaman asimi: once ad cozulebiliyor mu bak, sonra ag/firewall de
+            $neden = "zaman asimi ($ZamanAsimiMs ms; kapali veya firewall)"
+            try { [void][System.Net.Dns]::GetHostAddresses($Hedef) }
+            catch { $neden = "DNS cozulemedi (ad bulunamadi)" }
         }
         return $false
     } catch {
-        # DNS cozulemedi veya baglanti reddedildi
+        # Soket hata kodundan nedeni cikar (MethodInvocationException icini ac)
+        $ex = $_.Exception
+        while ($ex.InnerException -and -not ($ex -is [System.Net.Sockets.SocketException])) { $ex = $ex.InnerException }
+        if ($ex -is [System.Net.Sockets.SocketException]) {
+            switch ([string]$ex.SocketErrorCode) {
+                'HostNotFound'      { $neden = "DNS cozulemedi (ad bulunamadi)" }
+                'NoData'            { $neden = "DNS cozulemedi (kayit yok)" }
+                'TryAgain'          { $neden = "DNS cozulemedi (DNS yanit vermedi)" }
+                'ConnectionRefused' { $neden = "baglanti reddedildi (sunucu acik, 445 kapali)" }
+                'HostUnreachable'   { $neden = "hedefe yol yok (ag erisilemez)" }
+                'NetworkUnreachable'{ $neden = "hedefe yol yok (ag erisilemez)" }
+                'TimedOut'          { $neden = "zaman asimi ($ZamanAsimiMs ms; kapali veya firewall)" }
+                default             { $neden = "soket hatasi: $($ex.SocketErrorCode)" }
+            }
+        } else {
+            $neden = "hata: $($ex.Message)"
+        }
         return $false
     } finally {
+        # [ref] tipi param() icinde zorlanmaz: verilmediginde $null [ref]e donusemez ve cagri coker
+        if ($Sebep -is [ref]) { $Sebep.Value = $neden }
         if ($deneme) { $deneme.AsyncWaitHandle.Close() }
         $istemci.Close()
     }
@@ -1142,8 +1175,9 @@ $taramaIsi = {
     }
 
     # Hizli 445 port kontrolu: yanit yoksa SMB zaman asimini beklemeden don
-    if (-not (Test-Port445 -Hedef $srv -ZamanAsimiMs $portZamanAsimiMs)) {
-        return (Hata-Sonucu "445 portu $portZamanAsimiMs ms icinde yanit vermedi (kapali, firewall veya DNS)")
+    $portSebep = ""
+    if (-not (Test-Port445 -Hedef $srv -ZamanAsimiMs $portZamanAsimiMs -Sebep ([ref]$portSebep))) {
+        return (Hata-Sonucu "445 portu yanit vermedi: $portSebep")
     }
 
     $uzakTemp = "\\$srv\C$\Windows\Temp"

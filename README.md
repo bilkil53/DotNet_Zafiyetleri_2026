@@ -185,6 +185,8 @@ DC'nin internete çıkması gerekmez: paketler internete çıkan bir makineden i
 
 Servis gerçek bir servis olmadığı için `sc start` 1053 (zaman aşımı) döndürür; bu **beklenen** durumdur, komut yine çalışır.
 
+Her şeyden önce 445 portu kısa bir sürede (`$portZamanAsimiMs`, varsayılan 5 sn) denenir. Yanıt gelmezse sunucu atlanır ve rapora **nedeni** yazılır: `DNS cozulemedi` (ad çözülemedi), `baglanti reddedildi` (sunucu açık ama 445 kapalı), `hedefe yol yok` ya da `zaman asimi` (kapalı ya da güvenlik duvarı). Çok sayıda sunucu birden `zaman asimi` yazıyorsa ilk bakılacak yer, taramanın yapıldığı makine ile hedefler arasındaki güvenlik duvarıdır. Çoğu `DNS cozulemedi` yazıyorsa sorun sunucu listesindeki adlardadır.
+
 ---
 
 ## Kurulum ve kullanım
@@ -778,6 +780,10 @@ Sayım aile üzerindendir, kalıp üzerinden değil — yoksa aynı ailenin iki 
 **Uzunluk yalnızca YOLA bakar, sorgu dizesine değil.** İstismar yolu dolguyla uzatır; meşru OData/rapor sorguları ise sorgu dizesini uzatır. İlk sürümde ikisi birlikte ölçülüyordu ve tek bir sunucuda 148 sahte bulgu üretti (12 Aralık 2026 saha koşusu).
 
 **Zamanlanmış görevlerde Windows'un kendi görevleri ayrılır.** İşletim sisteminin görevleri `\Microsoft\` altında yaşar ve bir kısmı `C:\ProgramData\Microsoft\Windows Defender\...` çağırır; bunlar şüpheli sayılmaz. `schtasks` ile kurulan saldırgan görevleri kökte (`\`) durur. `\Microsoft\` altındaki bir görev yalnızca **adı** şüpheli kalıba uyuyorsa bildirilir. İlk sürüm her sunucuda 5 sahte bulgu üretiyordu.
+
+**Zamanlanmış görevlerde `ProgramData`, programla argüman ayrı değerlendirilerek aranır.** Görev şu üç durumda şüpheli sayılır: çalıştırdığı program `C:\ProgramData\...` altındaysa; program bir betik ya da yükleyici aracıysa (`rundll32`, `regsvr32`, `mshta`, `wscript`, `cscript`, `msiexec`, `powershell`, `cmd` ve benzerleri) ve argümanında `ProgramData` geçiyorsa (uzantıya bakılmaz); ya da başka bir programın argümanındaki `ProgramData` yolu çalıştırılabilir bir uzantıyla bitiyorsa (`.exe`, `.dll`, `.ps1`, `.vbs`, `.js`, `.bat`, `.cmd`, `.hta`, `.wsf`, `.scr`, `.cpl`, `.ocx`, `.msi`, `.lnk` …). Sıradan bir programa yalnızca bir günlük ya da ayar dosyası yolu verilmesi bulgu değildir: Firefox'un arka plan güncelleme görevi `--MOZ_LOG_FILE C:\ProgramData\...` taşıdığı için 15 Aralık 2026 saha koşusunda sahte bulgu üretmişti. `Run` değerleri ve Defender dışlamaları ise eskisi gibi geniş kalıpla aranır; `C:\ProgramData\...` altındaki her klasör ya da yol (Microsoft'un kendi klasörü hariç) bildirilir.
+
+**Boş HTTPERR klasörü kapsam boşluğu sayılmaz.** HTTP.sys bu klasöre yalnızca reddettiği bir istek olduğunda yazar. Klasör okunabildiyse ve son 3 günde dosya yoksa rapora `BILGI: son 3 gunde HTTP.sys hata kaydi yok` yazılır ve `EKSIK` işareti konmaz. Klasör okunamıyorsa, hata günlüğü kayıt defterinde kapalıysa (`EnableErrorLogging=0`) ya da kayıt defteri okunamıyorsa kaynak yine `UYARI` sayılır, sunucu `TEMIZ` görünmez. IIS kurulu bir sunucuda klasörde tarihten bağımsız **hiç** günlük dosyası yoksa `BILGI` satırına ayrıca "log silinmis olabilir, elle bakin" notu düşülür; bu not hükmü değiştirmez.
 
 **Uzunluk kontrolü ön süzgeçten geçmez.** Kamuya açık istismarlardan biri ne çerezsiz segment ne WinSxS yolu taşır; yalnızca yolu dolguyla uzatır. Ön süzgecin içine konsaydı o varyant tamamen kaçırılırdı.
 

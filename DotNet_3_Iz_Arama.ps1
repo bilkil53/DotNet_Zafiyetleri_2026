@@ -564,11 +564,33 @@ try {
             "Log yolu ve loglamanin acik olup olmadigi dogrulanamadi: $($_.Exception.Message)"
     }
     if (Test-Path $httperrKlasor) {
+        # Erisim denemesi AYRICA yapilir: Get-ChildItem -Filter erisim hatasini
+        # sessizce yutup bos liste donebiliyor; bos liste de asagida "kayit yok"
+        # sayilacagi icin okunamayan klasor yanlislikla temiz gorunurdu.
+        $hKlasorHata = $null
+        try { [void][System.IO.Directory]::EnumerateFileSystemEntries($httperrKlasor).GetEnumerator().MoveNext() }
+        catch { $hKlasorHata = $_.Exception }
         $dosyalar = @(Get-ChildItem -LiteralPath $httperrKlasor -Filter "*.log" -ErrorAction SilentlyContinue |
             Where-Object { $_.LastWriteTime -ge $esik } | Sort-Object LastWriteTime -Descending)
         Write-Host "      $($dosyalar.Count) dosya ($httperrKlasor)" -ForegroundColor DarkGray
+        # 15 Aralik 2026 saha kosusu dersi: HTTP.sys bu klasore YALNIZ reddettigi
+        # istek oldugunda yazar. Klasor okunabildi ve bossa bu "reddedilen istek
+        # kaydi yok" demektir, kapsam boslugu degil -> BILGI. Klasor OKUNAMADIYSA
+        # (erisim hatasi) kapsam boslugu olarak kalir -> UYARI. Loglamanin kapali
+        # oldugu ya da registry'nin okunamadigi durum yukarida ayrica UYARI yazar.
         if ($dosyalar.Count -eq 0) {
-            Ekle-Bulgu "HTTPERR" "UYARI" "son $gunSayisi gunde log dosyasi yok" $httperrKlasor 1 "Kapsam boslugu: bu kaynaktan sonuc alinamadi"
+            if ($hKlasorHata) {
+                Ekle-Bulgu "HTTPERR" "UYARI" "klasor okunamadi (kapsam boslugu)" $httperrKlasor 1 "$($hKlasorHata.Message)"
+            } else {
+                $hNot = "Klasor okundu; HTTP.sys yalniz reddettigi istek olunca yazar"
+                # Arama notu (hukmu degistirmez): IIS kurulu sunucuda klasorde
+                # tarihten bagimsiz HIC .log yoksa bu olagan disidir; eski
+                # dosyalar kendiliginden silinmez, log silinmis olabilir.
+                if ($iisKurulu -and @(Get-ChildItem -LiteralPath $httperrKlasor -Filter "*.log" -ErrorAction SilentlyContinue).Count -eq 0) {
+                    $hNot += ". DIKKAT: IIS kurulu ama klasorde HIC log dosyasi yok; log silinmis olabilir, elle bakin"
+                }
+                Ekle-Bulgu "HTTPERR" "BILGI" "son $gunSayisi gunde HTTP.sys hata kaydi yok" $httperrKlasor 0 $hNot
+            }
         }
         $tarananH = 0
         foreach ($d in $dosyalar) {
@@ -856,7 +878,24 @@ try {
     # ayiraclari zorunlu ve Microsoft'un KENDI klasorleri disarida.
     $supheliYol = '\\Temp\\|\\Tmp\\|\\AppData\\|\\Start Menu\\Programs\\Startup\\|\\inetpub\\|\\PerfLogs\\|\\Users\\Public\\'
     # ProgramData supheli sayilir, ANCAK Microsoft'un kendi alt klasoru degilse.
+    # Bu GENIS kalip 6b (Run degerleri) ve 6e (Defender dislamalari) icin
+    # aynen kalir: dislama cogu zaman bir KLASORDUR, uzantisi yoktur.
     $supheliProgramData = '\\ProgramData\\(?!Microsoft\\)'
+    # 15 Aralik 2026 saha kosusu dersi: Firefox guncelleme gorevi, ARGUMAN
+    # olarak ProgramData altinda bir LOG dosyasi yolu tasiyor ve bayraklandi.
+    # Bu yuzden YALNIZ zamanlanmis gorevlerde (6a) eylem ikiye ayrilir:
+    #  - Calistirilan program (Execute) ProgramData altindaysa -> supheli
+    #  - Program bir betik/yukleyici araci (rundll32, regsvr32, mshta,
+    #    wscript, cscript, msiexec, powershell, cmd...) ve argumanda
+    #    ProgramData geciyorsa -> supheli (uzanti aranmaz)
+    #  - Baska bir programin argumaninda ProgramData yolu CALISTIRILABILIR
+    #    uzantiyla bitiyorsa -> supheli
+    # Yani yalnizca "siradan bir programa log/ayar yolu verilmesi" artik
+    # bulgu degildir.
+    $calistirilabilirUzanti = 'exe|dll|ps1|psm1|vbs|vbe|js|jse|bat|cmd|hta|wsf|wsh|scr|com|cpl|ocx|pif|msi|msp|lnk|sys'
+    $supheliProgramDataDosya = '"[^"]*\\ProgramData\\(?!Microsoft\\)[^"]*\.(' + $calistirilabilirUzanti + ')"|' +
+                               '\\ProgramData\\(?!Microsoft\\)[^"\s;,]*\.(' + $calistirilabilirUzanti + ')(?=$|[\s,;])'
+    $betikAraci = '(^|\\)(rundll32|regsvr32|mshta|wscript|cscript|msiexec|powershell|pwsh|cmd|forfiles|conhost|certutil|bitsadmin|installutil|regasm|regsvcs|msbuild|odbcconf|wmic|explorer|schtasks|hh|cmstp|mavinject)(\.exe)?"?$'
 
     # 6a) Zamanlanmis gorevler
     try {
@@ -866,7 +905,16 @@ try {
             $eylem = ($g.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join " ; "
             # Ad kalibi: rehberlerde gecen bicimler (mesru guncelleyicileri taklit eder).
             $adSupheli  = $g.TaskName -match '^(MicrosoftEdgeUpdateTask[0-9a-f]{4}|WinComponent|WinUpdate|WinWatchdog|[0-9a-f]{8}_svc)'
-            $yolSupheli = ($eylem -match $supheliYol) -or ($eylem -match $supheliProgramData)
+            $pdSupheli = $false
+            foreach ($ey in @($g.Actions)) {
+                # %ProgramData% gibi ortam degiskenleri gorev XML'inde yaygin: once acilir
+                $prog = [Environment]::ExpandEnvironmentVariables([string]$ey.Execute).Trim()
+                $arg  = [Environment]::ExpandEnvironmentVariables([string]$ey.Arguments)
+                if ($prog -match $supheliProgramData) { $pdSupheli = $true }
+                elseif ($prog -match $betikAraci -and $arg -match $supheliProgramData) { $pdSupheli = $true }
+                elseif ($arg -match $supheliProgramDataDosya) { $pdSupheli = $true }
+            }
+            $yolSupheli = ($eylem -match $supheliYol) -or $pdSupheli
             # Windows'un KENDI gorevleri \Microsoft\ altinda yasar. Saldirganin
             # schtasks ile kurdugu gorev ise KOKTE (\) durur. Isletim sisteminin
             # kendi gorevi yalnizca ADI supheli kaliba uyuyorsa bildirilir.
@@ -894,7 +942,8 @@ try {
         try {
             $anahtar = Get-ItemProperty -Path $ry -ErrorAction Stop
             foreach ($ad in @($anahtar.PSObject.Properties | Where-Object { $_.Name -notlike "PS*" })) {
-                if ([string]$ad.Value -match $supheliYol -or [string]$ad.Value -match $supheliProgramData) {
+                $deger = [Environment]::ExpandEnvironmentVariables([string]$ad.Value)
+                if ($deger -match $supheliYol -or $deger -match $supheliProgramData) {
                     Ekle-Bulgu "Kalicilik" "ORTA" "supheli otomatik baslatma degeri" $ry 1 "$($ad.Name) = $($ad.Value)" 500
                 }
             }
@@ -1081,8 +1130,9 @@ $izIsi = {
     $uzakPs1 = "\\$srv\C$\Windows\Temp\DotNet_Iz_Arama$kosuEki.ps1"
     $uzakJson = "\\$srv\C$\Windows\Temp\DotNet_Iz_Sonuc$kosuEki.json"
 
-    if (-not (Test-Port445 -Hedef $srv -ZamanAsimiMs $portZamanAsimiMs)) {
-        return @(Kapsam-Bulgusu "445 portu yanit vermedi, tarama YAPILMADI" "Kapali, firewall veya DNS")
+    $portSebep = ""
+    if (-not (Test-Port445 -Hedef $srv -ZamanAsimiMs $portZamanAsimiMs -Sebep ([ref]$portSebep))) {
+        return @(Kapsam-Bulgusu "445 portu yanit vermedi, tarama YAPILMADI" "Neden: $portSebep")
     }
     try {
         Set-Content -Path $uzakPs1 -Value $izKodu -Encoding UTF8 -Force -ErrorAction Stop
