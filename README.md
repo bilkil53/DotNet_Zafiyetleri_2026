@@ -695,7 +695,7 @@ Eklenmeyen kontrol: "girişsiz olarak korumalı sayfaya ulaşan istek" taraması
 
 ### Bilinen saldırgan IP listesi
 
-Betiğin içinde **85 benzersiz adres** gömülü (son güncelleme: 15 Aralık 2026). Hepsi yayımlanmış satıcı raporlarında doğrulandı; kaynağı doğrulanamayan adresler bilerek alınmadı. Paylaşımlı altyapı (Cloudflare, CDN, joker DNS hizmetleri, dosya paylaşım siteleri) satıcıların "tek başına engellemeyin" uyarısı gereği **dışarıda bırakıldı**.
+Betiğin içinde **177 benzersiz adres** gömülü (son güncelleme: 15 Aralık 2026, haftalık IOC taraması). Hepsi yayımlanmış satıcı raporlarında doğrulandı; kaynağı doğrulanamayan adresler bilerek alınmadı. Paylaşımlı altyapı (Cloudflare, CDN, joker DNS hizmetleri, dosya paylaşım siteleri) satıcıların "tek başına engellemeyin" uyarısı gereği **dışarıda bırakıldı**.
 
 | Grup | Adet | Kaynak | Nerede aranır |
 |---|---|---|---|
@@ -703,10 +703,14 @@ Betiğin içinde **85 benzersiz adres** gömülü (son güncelleme: 15 Aralık 2
 | Saldırının geldiği adresler | 20 | Rapid7 tehdit aktörü listesi (11 Ara. güncellemesi) | IIS logu `c-ip` alanı — **betik arar** |
 | Tarayıcı / elle işlem kaynağı | 2 | Bitdefender teknik danışma | IIS logu `c-ip` alanı — **betik arar** |
 | İstismar kaynağı | 2 | Unit 42 (Palo Alto, 13 Ara. güncellemesi) | IIS logu `c-ip` alanı — **betik arar** |
-| **Loglarda aranan toplam** | **58** | | |
-| Zararlı yazılım / C2 sunucuları | 28 | Arctic Wolf, Kaseya, Cisco Talos, Field Effect, Rapid7, Bitdefender, Sophos, Unit 42 | Güvenlik duvarı / proxy / DNS — **betik göremez** |
+| İstismar kaynağı | 5 | Field Effect "how the campaign evolved" | IIS logu `c-ip` alanı — **betik arar** |
+| İstismar kaynağı | 2 | Arctic Wolf (11 Ara. güncellemesi) | IIS logu `c-ip` alanı — **betik arar** |
+| İstismar kaynağı | 5 | Acronis TRU "48 hours in" | IIS logu `c-ip` alanı — **betik arar** |
+| Doğrulanmış kod çalıştırma kaynağı | 1 | watchTowr (12 Ara.) | IIS logu `c-ip` alanı — **betik arar** |
+| **Loglarda aranan toplam** | **71** | | |
+| Zararlı yazılım / C2 / indirme sunucuları | 108 | Arctic Wolf, Kaseya, Cisco Talos, Field Effect, Rapid7, Bitdefender, Sophos, Unit 42, Huntress, Elastic, Acronis, watchTowr | Güvenlik duvarı / proxy / DNS — **betik göremez** |
 
-Raporda `bilinen saldirgan IP listesiyle karsilastirildi` satırı yazılır ve Örnek sütunu `58 adres, son 3 gun...` diye başlar — 85 değil. Aradaki 28 adres dışa giden bağlantı sunucularıdır; IIS logunda görünmezler, bu yüzden karşılaştırmaya girmezler. (`198.211.104.54` her iki listede de yer alır: Unit 42 onu hem istismar kaynağı hem yük sunucusu olarak veriyor. Bu yüzden 58 + 28 = 86 değil, 85 benzersiz adres.)
+Raporda `bilinen saldirgan IP listesiyle karsilastirildi` satırı yazılır ve Örnek sütunu `71 adres, son 3 gun...` diye başlar — 177 değil. Aradaki 108 adres dışa giden bağlantı sunucularıdır; IIS logunda görünmezler, bu yüzden karşılaştırmaya girmezler. İki adres her iki listede de yer alır: `198.211.104.54` (Unit 42 onu hem istismar kaynağı hem yük sunucusu olarak veriyor) ve `167.114.187.145` (noc.org'da istismar kaynağı, Sophos'ta yük sunucusu). Bu yüzden 71 + 108 = 179 değil, 177 benzersiz adres.
 
 **Eşleşme ne demektir:** "bu adres sunucuma geldi". Tek başına *ele geçirildi* demek değildir; deneme başarısız da olmuş olabilir. Bu yüzden eşleşme `YUKSEK` yazılır ama hüküm hâlâ elden incelemeye bağlıdır.
 
@@ -756,7 +760,99 @@ Toplu is / yapilandirma
 
 Cisco Talos IOC listesi
 91.92.43.233      svchost.exe -> updater.exe / client.exe (:9091)
+
+Ek yuk / indirme sunuculari (15 Ara. haftalik tarama)
+38.242.137.130    netsrv.exe indirmesi (:7000) (Huntress, Sophos, Acronis)
+59.96.60.100      /f betik indirmesi (:6767) (Huntress, Sophos)
+45.248.9.172      cve.exe -> svc.exe (:8518) (Sophos, Field Effect)
+182.255.88.100    install-1.bat (Sophos, Elastic)
+162.35.108.23     runtime.png / agent.png (Sophos, Elastic)
+144.208.127.163   sspicli.dll, softwareupdates.exe (Sophos, Elastic)
+177.231.251.14    m25.exe (:8080) (Sophos, Elastic)
+167.172.148.209   ikinci dalga yuk, 7d7f94ffc8.ps1 (Sophos, Arctic Wolf)
+186.240.199.73    cfa64.exe, run.exe (Elastic)
+69.48.229.90      main.exe (:443) (Elastic)
+132.243.166.7     VMware.exe -> %TEMP%\v.exe (Bitdefender)
+130.94.37.220     1. asama yuk dagitimi (Arctic Wolf)
+194.60.201.40     1hu1.exe (:1795), indirici C2 (:4520) (watchTowr)
+64.120.92.37      py2bd/install_user.ps1 (Sophos)
+45.207.225.224    FujimiHelper.exe (:7443), sslip.io adinin ardindaki IP (Sophos)
+149.56.17.168     asamali betik dagitimi + sonuc yukleme (:8384) (Huntress)
+197.255.224.29    ayni cerceve, capability-stage.ps1 (:8384) (Sophos)
+167.114.187.145   wd.ps1 yuk sunucusu; AYRICA gelen istek kaynagi (noc.org, Sophos)
+
+C2 / ters kabuk / hirsiz
+129.226.91.205    PowerShell ters kabuk, etki alani denetleyicisinde (:8081) (Huntress, Acronis, Field Effect)
+193.239.166.54    nms_stage.exe C2 (:81) (Huntress)
+194.36.178.241    nms_stage.exe C2, ftp upsupx3.txt (Huntress)
+144.31.6.10       hirsiz (stealer) C2 (:7444) (Acronis)
+172.245.80.44     nms C2 (:443) (Acronis)
+38.76.210.37      WDSEnum yan yukleme C2 (:4434) (Acronis)
+141.95.72.59      netsvc.exe baglantisi (:443) (Acronis)
+15.235.234.199    netsvc.exe baglantisi (:443) (Acronis)
+
+Fidye yukleyici
+156.246.93.111    install.ps1, Weaxor yukleyicisi (Sophos, Field Effect)
+
+Madenci
+104.243.43.115    ozel madenci havuzu (:443) (Huntress, Acronis)
+170.39.193.185    ssr/Chrome-1.exe, Chrome-2.exe (:8000) (Sophos)
+
+Sophos telemetri indirme adresleri (IOC CSV'sindeki url satirlari)
+2.59.219.38       :8151/404_1.txt
+8.221.108.61      /vmtoolsd.exe
+9.247.136.111     /t4.exe, /t6.exe, /t9.exe
+23.95.190.126     :8767/h?c=
+38.55.133.238     /, :32002/api/installer/download?sheetId=DB
+38.60.235.144     :8000/systemb.exe
+45.61.129.114     /o.dat
+45.82.101.9       :8060/prvt2k7.exe
+46.36.35.71       :8899/font.exe
+64.83.17.253      :8000/nx.aspx, :8000/t.txt, :8000/t1/d.bin
+64.89.161.7       /, /d/binance/s325cc7.ps1, /healthz
+64.204.80.111     /VMware.exe
+66.154.101.49     :40000/4ohh
+70.34.206.199     :8000/w.aspx, :8000/w.sharpaspx
+81.22.193.248     :8443/stage.ps1
+84.32.70.155      :23457/rs_32efff721d97.exe, :23457/rs_pool_000.exe, :9443/t/p.aspx
+89.39.66.235      :80/download/explorer.bat
+92.44.163.16      :80/m51.exe
+94.183.156.20     /miner/guard.ps1
+95.179.136.140    :8080/sv1.dat
+185.211.100.226   :1234/cheshi.exe
+188.166.25.149    :9001/probe
+198.104.107.142   :8000/SdMon.exe
+208.123.119.125   :54346/sspicli.dll
+217.138.201.140   :8988/swt
+103.121.91.75     /w
+103.142.212.35    /up.bin
+103.163.66.187    /static/a8f3c2.txt
+111.93.127.58     /k7fq2m_b64.txt
+117.238.234.161   /healthcheck.exe
+124.222.21.29     :443/swt
+130.94.92.168     /test.txt, :18080/GodPotato-NET4.exe
+136.244.112.248   :4444/a.txt, :4444/we3b.exe
+140.235.39.236    /u
+144.76.60.58      :8500/MyDQBfVEiw/caonimabi.txt
+146.70.147.23     :443/download/hello_main.aspx
+149.104.31.205    /_u/a7f3c9e2d1b6e40c/dll/<dosya>.src (DLL indirmesi)
+149.104.78.225    :44482/dl/14f853f47839f2b6, :8888/console.exe, :8888/godpoto.exe
+149.248.17.88     /files/m.exe
+151.243.18.14     :8000/svchoost.exe
+153.126.164.182   :443/update.exe
+155.117.98.101    :2234/cve.exe
+158.247.202.78    /administrators_authorized_keys
+159.65.135.219    /cache/fonts.bin
+185.23.253.98     /uploader.aspx
+185.194.53.220    /s/i442tok9f3a2b/PrintSpoofer64.exe, :443/s/i442tok9f3a2b/PrintSpoofer64.exe, :8787/
+200.125.32.102    :8080/m63.exe
+203.91.76.102     :1058/h
+206.238.180.72    :443/msvcp.dll, :443/msvcp140.dll, :443/sqlwriter.exe
+210.1.226.5       :8000/main.exe, :8000/main.lua
+221.121.2.177     :18080/l.exe
 ```
+
+**15 Aralık haftalık taramasında bilerek ALINMAYANLAR.** Field Effect'in "exploit request source" dediği `192.42.116.100`, `.108`, `.143`, `.144` ve `23.129.64.180` bilinen Tor çıkış bloklarında duruyor: Tor'u binlerce kişi kullandığı için bu adreslerle eşleşme her Tor kullanıcısında `YUKSEK` yazardı. Field Effect'in `143.244.55.0/24` aralığı tek tek adres vermediği için alınmadı, çünkü karşılaştırma tam adresle yapılıyor. Sophos CSV'sinde yalnız `http://IP/` kökü olan, rol ve dosya vermeyen `52.247.250.166`, `198.38.83.6` ve `189.172.26.35` alınmadı. Yönü belirtilmeyen adresler (Sophos'un çıplak `ip` satırları, Darktrace'in 14 Aralık listesi, Arctic Wolf'un "rol belirlenmedi" dediği `186.190.215.154`) kural gereği alınmadı. Sophos CSV'si hâlâ Rapid7'nin düzelttiği `67.220.7.79` adresinin eski hâlini taşıyor; o da alınmadı.
 
 **Listeye bilerek ALINMAYAN paylaşımlı altyapı.** Satıcılar bu adreslerin tek başına engellenmemesi gerektiğini belirtiyor ya da adresler paylaşımlı hizmetlere ait: Cloudflare anycast (`172.67.168.131`), `*.trycloudflare.com` tünelleri, Alibaba OSS CDN, AWS S3, `files.catbox.moe` ve `filebin.net` (Bitdefender: *"legitimate file-sharing service so block only this path"*), `nip.io` / `sslip.io` joker DNS adları (Bitdefender: *"wildcard DNS service so do not block the whole nip[.]io domain"* — bu adların arkasındaki çıplak IP'ler yukarıda listelidir), `169.254.169.254` bulut metadata adresi, `192.0.2.12` (contentkeeper.io web süzgecinin bıraktığı TEST-NET-1 yer tutucusu) ve watchTowr araştırma tarayıcısının `54.247.251.0/24` aralığı (noc.org da bilerek dışarıda bırakmış). Sophos ayrıca `C:\ProgramData\.k-<IP>_80\` klasör adındaki IP'nin **kurbanın kendi genel adresi** olduğunu, engellenmemesi gerektiğini belirtiyor.
 

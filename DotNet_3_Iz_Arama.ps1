@@ -236,6 +236,11 @@ try {
     #   Rapid7 tehdit aktoru listesi  -> 20 adres (saldirinin geldigi IP)
     #   Bitdefender teknik danisma    -> 2 adres  (tarayici / elle islem kaynagi)
     #   Unit 42 (Palo Alto)           -> 2 adres  (istismar kaynagi)
+    #   Field Effect                  -> 5 adres  (istismar kaynagi)
+    #   Arctic Wolf                   -> 2 adres  (istismar kaynagi)
+    #   Acronis TRU                   -> 5 adres  (istismar kaynagi)
+    #   watchTowr                     -> 1 adres  (dogrulanmis kod calistirma)
+    #   Logda aranan toplam: 71. DISA GIDEN 108 adres asagida $araclar icinde.
     # Kaynagi dogrulanamayan adres BILEREK alinmadi: kaynagi bilinmeyen adres
     # guvenlik duvarina yazilmaz. Paylasimli altyapi (Cloudflare, CDN, buyuk
     # bulut saglayicilarinin paylasimli uc noktalari, joker DNS hizmetleri,
@@ -278,12 +283,39 @@ try {
     $iocUnit42 = @(
         '168.144.137.247 198.211.104.54'
     ) -join ' '
+    # 15 Aralik 2026 haftalik IOC gorevi (kullanici onayiyla eklendi).
+    # Field Effect "how the campaign evolved": "exploit request source" olarak
+    # etiketli adresler. Ayni kayittaki 192.42.116.100/.108/.143/.144 ve
+    # 23.129.64.180 BILEREK ALINMADI: bilinen Tor cikis bloklarinda duruyorlar
+    # (paylasimli altyapi; eslesme her Tor kullanicisi icin YUKSEK yazardi).
+    # 143.244.55.0/24 de alinmadi: karsilastirma tam adresle yapilir, aralik aranamaz.
+    $iocFieldEffect = @(
+        '23.166.88.6 146.19.49.222 203.55.81.2 198.46.87.192 162.243.23.150'
+    ) -join ' '
+    # Arctic Wolf (11 Ara. guncellemesi): "Exploitation source; Sent
+    # PowerShell-downloader exploit requests".
+    $iocArcticWolf = @(
+        '211.167.38.218 211.167.38.226'
+    ) -join ' '
+    # Acronis TRU "48 hours in" (10 Ara.): istismar istegi gonderen adresler
+    # (ilk istek, kabuk komutlari, WinWatchdog operatoru, machine-key cekme).
+    $iocAcronis = @(
+        '45.3.54.103 65.111.26.133 179.43.140.215 79.133.42.141 5.253.57.10'
+    ) -join ' '
+    # watchTowr (12 Ara.): honeypot'ta DOGRULANMIS kod calistirma istegini gonderen adres.
+    $iocWatchTowr = @(
+        '187.15.134.252'
+    ) -join ' '
 
     $iocKaynakIp = @{}
     foreach ($ip in ($iocNoc   -split '\s+')) { if ($ip) { $iocKaynakIp[$ip] = 'noc.org ilk-18-saat' } }
     foreach ($ip in ($iocAktor -split '\s+')) { if ($ip) { $iocKaynakIp[$ip] = 'Rapid7 tehdit aktoru' } }
     foreach ($ip in ($iocBitdefender -split '\s+')) { if ($ip) { $iocKaynakIp[$ip] = 'Bitdefender tarayici kaynagi' } }
     foreach ($ip in ($iocUnit42 -split '\s+')) { if ($ip) { $iocKaynakIp[$ip] = 'Unit 42 istismar kaynagi' } }
+    foreach ($ip in ($iocFieldEffect -split '\s+')) { if ($ip) { $iocKaynakIp[$ip] = 'Field Effect istismar kaynagi' } }
+    foreach ($ip in ($iocArcticWolf -split '\s+')) { if ($ip) { $iocKaynakIp[$ip] = 'Arctic Wolf istismar kaynagi' } }
+    foreach ($ip in ($iocAcronis -split '\s+')) { if ($ip) { $iocKaynakIp[$ip] = 'Acronis TRU istismar kaynagi' } }
+    foreach ($ip in ($iocWatchTowr -split '\s+')) { if ($ip) { $iocKaynakIp[$ip] = 'watchTowr dogrulanmis istismar' } }
     # On suzgec: once tek bir birlesik desenle bakilir, ancak eslesirse 9 kalip tek tek denenir.
     # Milyonlarca satirda 9 kat regex cagrisindan kacinmak icin.
     # DIKKAT: Buraya eklenmeyen bir kalip HIC calismaz; kalip listesiyle birlikte guncellenir.
@@ -1471,7 +1503,31 @@ try {
                "87.118.88.159, 64.178.113.197; " +
                "- guvenlik yazilimi kapatici arsivi: 179.43.175.22; " +
                "- toplu is/yapilandirma: 134.255.225.217 (8082); " +
-               "- Talos IOC: 91.92.43.233. " +
+               "- Talos IOC: 91.92.43.233; " +
+               "- ek yuk/indirme (15 Ara.): 38.242.137.130 (7000), 59.96.60.100 (6767), " +
+               "45.248.9.172 (8518), 182.255.88.100, 162.35.108.23, 144.208.127.163, " +
+               "177.231.251.14 (8080), 167.172.148.209, 186.240.199.73, 69.48.229.90, " +
+               "132.243.166.7, 130.94.37.220, 194.60.201.40 (1795/4520), 64.120.92.37, " +
+               "45.207.225.224 (7443), 149.56.17.168 (8384), 197.255.224.29 (8384); " +
+               "- cift rollu yuk sunucusu: " +
+               "167.114.187.145 (AYRICA gelen istek kaynagi, noc.org); " +
+               "- C2 / ters kabuk / hirsiz: 129.226.91.205 (8081), 193.239.166.54 (81), " +
+               "194.36.178.241, 144.31.6.10 (7444), 172.245.80.44, 38.76.210.37 (4434), " +
+               "141.95.72.59, 15.235.234.199; " +
+               "- fidye yukleyici: 156.246.93.111; " +
+               "- madenci: 104.243.43.115, 170.39.193.185 (8000); " +
+               "- Sophos telemetri indirme adresleri: 2.59.219.38, 8.221.108.61, " +
+               "9.247.136.111, 23.95.190.126, 38.55.133.238, 38.60.235.144, 45.61.129.114, " +
+               "45.82.101.9, 46.36.35.71, 64.83.17.253, 64.89.161.7, 64.204.80.111, " +
+               "66.154.101.49, 70.34.206.199, 81.22.193.248, 84.32.70.155, 89.39.66.235, " +
+               "92.44.163.16, 94.183.156.20, 95.179.136.140, 185.211.100.226, 188.166.25.149, " +
+               "198.104.107.142, 208.123.119.125, 217.138.201.140, 103.121.91.75, " +
+               "103.142.212.35, 103.163.66.187, 111.93.127.58, 117.238.234.161, " +
+               "124.222.21.29, 130.94.92.168, 136.244.112.248, 140.235.39.236, 144.76.60.58, " +
+               "146.70.147.23, 149.104.31.205, 149.104.78.225, 149.248.17.88, 151.243.18.14, " +
+               "153.126.164.182, 155.117.98.101, 158.247.202.78, 159.65.135.219, " +
+               "185.23.253.98, 185.194.53.220, 200.125.32.102, 203.91.76.102, 206.238.180.72, " +
+               "210.1.226.5, 221.121.2.177. " +
                "Bunlardan birine CIKAN baglanti varsa bu deneme degil, BASARILI istismar " +
                "demektir. Paylasimli altyapi (Cloudflare, CDN, joker DNS, dosya paylasim " +
                "siteleri) satici uyarisi geregi listeye ALINMADI."
