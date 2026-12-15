@@ -230,12 +230,21 @@ try {
     # yalnizca dolgudan olusan 250-298 karakterlik yollar avlanma gostergesi.
     $uriUzunlukEsigi = 250
 
-    # --- BILINEN SALDIRGAN IP LISTESI (derlendigi tarih: 12 Aralik 2026) ----
+    # --- BILINEN SALDIRGAN IP LISTESI (son guncelleme: 15 Aralik 2026) ------
     # KAYNAK: yalnizca YAYIMLANMIS satici raporlarinda DOGRULANAN adresler.
     #   noc.org "ilk 18 saat" raporu  -> 34 adres (saldirinin geldigi IP)
-    #   Rapid7 tehdit aktoru listesi  -> 7 adres  (saldirinin geldigi IP)
-    # Dogrulanamayan 18 adres BILEREK alinmadi: kaynagi bilinmeyen adres
-    # guvenlik duvarina yazilmaz.
+    #   Rapid7 tehdit aktoru listesi  -> 20 adres (saldirinin geldigi IP)
+    #   Bitdefender teknik danisma    -> 2 adres  (tarayici / elle islem kaynagi)
+    #   Unit 42 (Palo Alto)           -> 2 adres  (istismar kaynagi)
+    # Kaynagi dogrulanamayan adres BILEREK alinmadi: kaynagi bilinmeyen adres
+    # guvenlik duvarina yazilmaz. Paylasimli altyapi (Cloudflare, CDN, buyuk
+    # bulut saglayicilarinin paylasimli uc noktalari, joker DNS hizmetleri,
+    # dosya paylasim siteleri) satici "tek basina engellemeyin" dedigi icin
+    # DISARIDA BIRAKILDI.
+    #
+    # 11 Aralik DUZELTMESI: Rapid7 67.220.7.79 adresini 67.220.72.79 olarak
+    # duzeltti. Bazi ucuncu taraf IOC kopyalari hala duzeltilmemis hali
+    # tasiyor; burada YALNIZ duzeltilmis adres vardir.
     #
     # NE DEMEK: eslesme "bu adres sunucuma GELDI" demektir. Tek basina
     # "ele gecirildi" DEMEK DEGILDIR; deneme de basarisiz olmus olabilir.
@@ -253,12 +262,28 @@ try {
     ) -join ' '
     $iocAktor = @(
         '38.107.226.234 23.166.88.228 38.91.106.108 68.168.29.21',
-        '169.197.142.15 67.220.73.34 38.143.66.60'
+        '169.197.142.15 67.220.73.34 38.143.66.60 68.168.29.23',
+        '67.220.72.79 23.166.88.28 38.114.120.119 38.75.137.171',
+        '23.166.88.129 67.220.85.202 68.164.5.119 38.91.107.112',
+        '91.224.92.155 211.167.49.15 104.248.167.239 64.227.29.56'
+    ) -join ' '
+    # Bitdefender: tarama isteklerini GONDEREN kaynak adres ve taramadan sonraki
+    # elle islem kaynagi. Satici "IIS loglarinda ararken ise yarar" diyor.
+    $iocBitdefender = @(
+        '149.71.98.81 177.72.161.228'
+    ) -join ' '
+    # Unit 42: "Exploit source" olarak etiketli. 198.211.104.54 HEM gelen istek
+    # kaynagi HEM de yuk/beacon sunucusudur; bu yuzden asagidaki DISA GIDEN
+    # listesinde de yer alir.
+    $iocUnit42 = @(
+        '168.144.137.247 198.211.104.54'
     ) -join ' '
 
     $iocKaynakIp = @{}
     foreach ($ip in ($iocNoc   -split '\s+')) { if ($ip) { $iocKaynakIp[$ip] = 'noc.org ilk-18-saat' } }
     foreach ($ip in ($iocAktor -split '\s+')) { if ($ip) { $iocKaynakIp[$ip] = 'Rapid7 tehdit aktoru' } }
+    foreach ($ip in ($iocBitdefender -split '\s+')) { if ($ip) { $iocKaynakIp[$ip] = 'Bitdefender tarayici kaynagi' } }
+    foreach ($ip in ($iocUnit42 -split '\s+')) { if ($ip) { $iocKaynakIp[$ip] = 'Unit 42 istismar kaynagi' } }
     # On suzgec: once tek bir birlesik desenle bakilir, ancak eslesirse 9 kalip tek tek denenir.
     # Milyonlarca satirda 9 kat regex cagrisindan kacinmak icin.
     # DIKKAT: Buraya eklenmeyen bir kalip HIC calismaz; kalip listesiyle birlikte guncellenir.
@@ -1385,11 +1410,21 @@ try {
     $araclar = "YETMEZ - ayrica sunlarla bakin: EDR (Defender for Endpoint), " +
                "Sysmon ID 1 ve 11, Guvenlik gunlugu 4688/4663, Sentinel W3CIISLog, " +
                "Log Parser Studio, WAF kayitlari, Zeek/Suricata, Qualys QID 92535. " +
-               "DISA GIDEN (bu arac goremez, guvenlik duvari/proxy/DNS kayitlarinda arayin): " +
-               "149.104.111.71 (1. asama yuk), 180.71.194.241 (madenci, 4999/5999/8889), " +
-               "134.255.225.217 (toplu is, 8082), 38.33.137.165 (Cobalt Strike C2), " +
-               "91.92.43.233 (Talos IOC). Bunlardan birine CIKAN baglanti varsa bu " +
-               "deneme degil, BASARILI istismar demektir."
+               "DISA GIDEN (bu arac goremez, guvenlik duvari/proxy/DNS kayitlarinda arayin) " +
+               "- 1. asama stager/yuk: 149.104.111.71, 149.104.111.81, 149.104.83.63, " +
+               "130.94.109.54, 45.86.68.64, 212.83.162.37, 132.243.175.158, 132.243.175.146, " +
+               "2.57.122.129, 154.66.106.155, 130.12.182.25, 104.223.123.137, 198.200.58.21; " +
+               "- Cobalt Strike / beacon C2: 38.33.137.165, 38.33.137.163, 38.33.137.145, " +
+               "38.33.129.162, 38.33.135.99, 192.163.172.224, 198.211.104.54; " +
+               "- fidye yazilimi C2: 193.143.1.163; " +
+               "- madenci yuku: 180.71.194.241 (4999/5999/8889), 45.39.198.18, " +
+               "87.118.88.159, 64.178.113.197; " +
+               "- guvenlik yazilimi kapatici arsivi: 179.43.175.22; " +
+               "- toplu is/yapilandirma: 134.255.225.217 (8082); " +
+               "- Talos IOC: 91.92.43.233. " +
+               "Bunlardan birine CIKAN baglanti varsa bu deneme degil, BASARILI istismar " +
+               "demektir. Paylasimli altyapi (Cloudflare, CDN, joker DNS, dosya paylasim " +
+               "siteleri) satici uyarisi geregi listeye ALINMADI."
     foreach ($x in $hukumlar) {
         # Seviye Get-SunucuHukum'da bir kez hesaplandi; burada yeniden hesaplanmaz.
         $sev = $x.Sev

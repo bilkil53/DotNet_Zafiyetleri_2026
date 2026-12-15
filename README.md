@@ -693,30 +693,70 @@ Eklenmeyen kontrol: "girişsiz olarak korumalı sayfaya ulaşan istek" taraması
 
 ### Bilinen saldırgan IP listesi
 
-Betiğin içinde **46 adres** gömülü. Hepsi yayımlanmış satıcı raporlarında doğrulandı; kaynağı doğrulanamayan adresler bilerek alınmadı.
+Betiğin içinde **85 benzersiz adres** gömülü (son güncelleme: 15 Aralık 2026). Hepsi yayımlanmış satıcı raporlarında doğrulandı; kaynağı doğrulanamayan adresler bilerek alınmadı. Paylaşımlı altyapı (Cloudflare, CDN, joker DNS hizmetleri, dosya paylaşım siteleri) satıcıların "tek başına engellemeyin" uyarısı gereği **dışarıda bırakıldı**.
 
 | Grup | Adet | Kaynak | Nerede aranır |
 |---|---|---|---|
 | Saldırının geldiği adresler | 34 | noc.org "ilk 18 saat" raporu | IIS logu `c-ip` alanı — **betik arar** |
-| Saldırının geldiği adresler | 7 | Rapid7 tehdit aktörü listesi | IIS logu `c-ip` alanı — **betik arar** |
-| **Loglarda aranan toplam** | **41** | | |
-| Zararlı yazılım / C2 sunucuları | 5 | Arctic Wolf, Kaseya, Cisco Talos, Field Effect, Rapid7 | Güvenlik duvarı / proxy / DNS — **betik göremez** |
+| Saldırının geldiği adresler | 20 | Rapid7 tehdit aktörü listesi (11 Ara. güncellemesi) | IIS logu `c-ip` alanı — **betik arar** |
+| Tarayıcı / elle işlem kaynağı | 2 | Bitdefender teknik danışma | IIS logu `c-ip` alanı — **betik arar** |
+| İstismar kaynağı | 2 | Unit 42 (Palo Alto, 13 Ara. güncellemesi) | IIS logu `c-ip` alanı — **betik arar** |
+| **Loglarda aranan toplam** | **58** | | |
+| Zararlı yazılım / C2 sunucuları | 28 | Arctic Wolf, Kaseya, Cisco Talos, Field Effect, Rapid7, Bitdefender, Sophos, Unit 42 | Güvenlik duvarı / proxy / DNS — **betik göremez** |
 
-Raporda `bilinen saldirgan IP listesiyle karsilastirildi` satırı yazılır ve Örnek sütunu `41 adres, son 3 gun...` diye başlar — 46 değil. Aradaki 5 adres dışa giden bağlantı sunucularıdır; IIS logunda görünmezler, bu yüzden karşılaştırmaya girmezler.
+Raporda `bilinen saldirgan IP listesiyle karsilastirildi` satırı yazılır ve Örnek sütunu `58 adres, son 3 gun...` diye başlar — 85 değil. Aradaki 28 adres dışa giden bağlantı sunucularıdır; IIS logunda görünmezler, bu yüzden karşılaştırmaya girmezler. (`198.211.104.54` her iki listede de yer alır: Unit 42 onu hem istismar kaynağı hem yük sunucusu olarak veriyor. Bu yüzden 58 + 28 = 86 değil, 85 benzersiz adres.)
 
 **Eşleşme ne demektir:** "bu adres sunucuma geldi". Tek başına *ele geçirildi* demek değildir; deneme başarısız da olmuş olabilir. Bu yüzden eşleşme `YUKSEK` yazılır ama hüküm hâlâ elden incelemeye bağlıdır.
 
 **Eşleşmemek ne demek değildir:** temiz olduğunuz anlamına gelmez. Listedeki adreslerin çoğu kiralık VPS'tir (AWS, Azure, Linode, DigitalOcean, Scaleway, Vultr, OVH, IBM Cloud); saldırgan adres değiştirir ve liste her gün eskir. Asıl kanıt kalıp eşleşmeleri ve süreç izleridir.
 
-**Dışa giden bağlantılar betiğin göremediği yerdedir.** IIS günlüğü yalnız *gelen* isteği yazar. Aşağıdaki beş adrese **çıkan** bir bağlantı varsa bu artık deneme değil, başarılı istismar demektir; rapor bunları ekrana listeler ve güvenlik duvarı, proxy ve DNS kayıtlarında aranmasını ister:
+**Dışa giden bağlantılar betiğin göremediği yerdedir.** IIS günlüğü yalnız *gelen* isteği yazar. Aşağıdaki adreslerden birine **çıkan** bir bağlantı varsa bu artık deneme değil, başarılı istismar demektir; rapor bunları ekrana listeler ve güvenlik duvarı, proxy ve DNS kayıtlarında aranmasını ister:
 
 ```
-149.104.111.71    1. asama yuk sunucusu (/x, /nw.exe)
-180.71.194.241    madenci yuku (4999 / 5999 / 8889, /s)
-134.255.225.217   toplu is / yapilandirma (8082)
-38.33.137.165     Cobalt Strike isaretci C2
-91.92.43.233      Cisco Talos IOC listesi
+1. asama stager / yuk sunuculari
+149.104.111.71    /x (Bitdefender, Sophos)
+149.104.111.81    /nw.exe (Sophos)
+149.104.83.63     x.ps1 -> C:\Windows\Temp\b.dat (Bitdefender, Sophos)
+130.94.109.54     x.ps1 -> C:\Windows\Temp\b.dat (Bitdefender, Sophos)
+45.86.68.64       1.ps1, PowerShell indirmelerinin en buyuk grubu (Bitdefender, Sophos)
+212.83.162.37     band.png -> C:\Users\Public\nvm.exe (Bitdefender)
+132.243.175.158   FinalNimAgent.exe (:8008) (Sophos)
+132.243.175.146   hh.exe (Sophos)
+2.57.122.129      dl.ps1, /p/installed/<makine adi> (:9099) (Sophos)
+154.66.106.155    msedge.exe -> Temp\svchost.exe (:8080) (Bitdefender, Sophos)
+130.12.182.25     winhost.exe (:8080) (Bitdefender, Sophos)
+104.223.123.137   file.exe sellcode yukleyici (:30004) (Bitdefender)
+198.200.58.21     Weaxor install.ps1 (Sophos)
+
+Cobalt Strike / beacon C2
+38.33.137.165     isaretci C2 (:21053), stager (:30858) (Rapid7, Bitdefender)
+38.33.137.163     ek stager (:3083, :8083) (Bitdefender)
+38.33.137.145     ek stager (:30858, :30585) (Bitdefender)
+38.33.129.162     stager (:14571) + beacon (:49052), IIS'siz SQL sunuculari (Bitdefender)
+38.33.135.99      stager (:17296) + beacon (:31638), IIS'siz SQL sunuculari (Bitdefender)
+192.163.172.224   notepad'e enjekte stager C2 (:36351) (Sophos)
+198.211.104.54    .sorry yuk beacon'i; AYRICA gelen istek kaynagi (Unit 42, Sophos)
+
+Fidye yazilimi C2
+193.143.1.163     Weaxor sifreleyici C2 (Sophos)
+
+Madenci yuku
+180.71.194.241    (4999 / 5999 / 8889, /s) (Sophos)
+45.39.198.18      XMRig kurulum betigi + madenci (Bitdefender, Sophos)
+87.118.88.159     Chrome-1.exe madenci yukleyici (:8000) (Bitdefender)
+64.178.113.197    jer1.exe (:666) (Sophos)
+
+Guvenlik yazilimi kapatici
+179.43.175.22     avkiller_2d.zip (Bitdefender, Sophos)
+
+Toplu is / yapilandirma
+134.255.225.217   (8082)
+
+Cisco Talos IOC listesi
+91.92.43.233      svchost.exe -> updater.exe / client.exe (:9091)
 ```
+
+**Listeye bilerek ALINMAYAN paylaşımlı altyapı.** Satıcılar bu adreslerin tek başına engellenmemesi gerektiğini belirtiyor ya da adresler paylaşımlı hizmetlere ait: Cloudflare anycast (`172.67.168.131`), `*.trycloudflare.com` tünelleri, Alibaba OSS CDN, AWS S3, `files.catbox.moe` ve `filebin.net` (Bitdefender: *"legitimate file-sharing service so block only this path"*), `nip.io` / `sslip.io` joker DNS adları (Bitdefender: *"wildcard DNS service so do not block the whole nip[.]io domain"* — bu adların arkasındaki çıplak IP'ler yukarıda listelidir), `169.254.169.254` bulut metadata adresi, `192.0.2.12` (contentkeeper.io web süzgecinin bıraktığı TEST-NET-1 yer tutucusu) ve watchTowr araştırma tarayıcısının `54.247.251.0/24` aralığı (noc.org da bilerek dışarıda bırakmış). Sophos ayrıca `C:\ProgramData\.k-<IP>_80\` klasör adındaki IP'nin **kurbanın kendi genel adresi** olduğunu, engellenmemesi gerektiğini belirtiyor.
 
 **Ters proxy veya yük dengeleyici arkasındaysanız bu kontrol kördür.** IIS'in gördüğü `c-ip`, dengeleyicinin adresidir; gerçek istemci `X-Forwarded-For` başlığındadır ve IIS onu varsayılan olarak loglamaz. Böyle bir sunucuda IOC karşılaştırması yapısal olarak hiç eşleşmez — **eşleşme çıkmaması güvence değildir.** Betik bu uyarıyı her koşuda IOC özet satırının Örnek sütununa yazar. Gerçek istemciyi görmek için IIS günlük alanlarına `X-Forwarded-For` özel alanını ekleyin, ya da karşılaştırmayı dengeleyicinin kendi loglarında yapın.
 
