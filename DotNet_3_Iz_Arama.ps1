@@ -642,7 +642,61 @@ try {
     $logKokler = New-Object System.Collections.ArrayList
     try {
         Import-Module WebAdministration -ErrorAction Stop
+
+        # 15 Aralik 2026 saha kosusu dersi: log yeri yalniz site ayarindan
+        # okunuyordu. IIS'te iki durum daha var: (a) sunucu duzeyi MERKEZI
+        # loglama - loglar site klasorune degil, ayri bir klasore yazilir;
+        # (b) site loglamasi KAPALI ya da bicim W3C degil. Ikisinde de betik
+        # nedenini yazmadan "log bulunamadi" diyordu.
+        # Sunucu duzeyi log modu: Site / CentralW3C / CentralBinary
+        $logModu = "Site"
+        try {
+            $m = Get-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter 'system.applicationHost/log' -Name centralLogFileMode -ErrorAction Stop
+            if ($null -ne $m -and $m.PSObject.Properties['Value']) { $m = $m.Value }
+            if ($m) { $logModu = [string]$m }
+        } catch {
+            Ekle-Bulgu "IIS" "UYARI" "sunucu duzeyi log modu okunamadi, site ayarlarina bakildi" "applicationHost.config" 1 $_.Exception.Message
+        }
+        if ($logModu -eq "CentralW3C") {
+            # Merkezi W3C: tum siteler tek klasore yazar. Site klasorleri de
+            # asagida eklenir (zarari yok, kapsami genisletir).
+            try {
+                $md = Get-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter 'system.applicationHost/log/centralW3CLogFile' -Name directory -ErrorAction Stop
+                if ($null -ne $md -and $md.PSObject.Properties['Value']) { $md = $md.Value }
+                if ($md) {
+                    $md = [System.Environment]::ExpandEnvironmentVariables([string]$md)
+                    if (-not $logKokler.Contains($md)) { [void]$logKokler.Add($md) }
+                    Ekle-Bulgu "IIS" "BILGI" "merkezi W3C loglama acik, merkezi klasor taraniyor" $md 1 "centralLogFileMode=CentralW3C"
+                }
+            } catch {
+                Ekle-Bulgu "IIS" "UYARI" "merkezi W3C log klasoru okunamadi" "applicationHost.config" 1 $_.Exception.Message
+            }
+        } elseif ($logModu -eq "CentralBinary") {
+            # Ikili (.ibl) merkezi log metin olarak okunamaz: kapsam boslugu
+            Ekle-Bulgu "IIS" "UYARI" "merkezi IKILI loglama acik (.ibl), satirlar okunamaz (kapsam boslugu)" "applicationHost.config" 1 "centralLogFileMode=CentralBinary; W3C'ye cevirin ya da Log Parser ile ayrica bakin"
+        } elseif ($logModu -ne "Site") {
+            # Bilinmeyen deger (or. sayi): hangi klasore yazildigi bilinemez
+            Ekle-Bulgu "IIS" "UYARI" "sunucu duzeyi log modu taninmadi, site ayarlarina bakildi" "applicationHost.config" 1 "centralLogFileMode=$logModu"
+        }
+
         foreach ($site in @(Get-ChildItem IIS:\Sites -ErrorAction Stop)) {
+            if ($logModu -eq "Site") {
+                # Site bazli modda loglamanin acik ve W3C olup olmadigi yazilir
+                if ($site.logFile.enabled -eq $false) {
+                    Ekle-Bulgu "IIS" "UYARI" "site loglamasi KAPALI (kapsam boslugu)" ([string]$site.Name) 1 "logFile.enabled=false -> bu site icin hic istek kaydi yok"
+                    continue
+                }
+                $bicim = [string]$site.logFile.logFormat
+                if ($bicim -and $bicim -ne "W3C") {
+                    Ekle-Bulgu "IIS" "UYARI" "site log bicimi W3C degil, satirlar okunamaz (kapsam boslugu)" ([string]$site.Name) 1 "logFile.logFormat=$bicim"
+                }
+                # IIS 8.5+: hedef yalniz ETW ise dosyaya hic satir yazilmaz
+                # (ozellik eski IIS'te yoktur; bos ise atlanir)
+                $hedef = [string]$site.logFile.logTargetW3C
+                if ($hedef -and $hedef -match 'ETW' -and $hedef -notmatch 'File') {
+                    Ekle-Bulgu "IIS" "UYARI" "site loglari yalniz ETW'ye gidiyor, dosya yok (kapsam boslugu)" ([string]$site.Name) 1 "logFile.logTargetW3C=$hedef"
+                }
+            }
             $dizin = $site.logFile.directory
             if ($dizin) {
                 $dizin = [System.Environment]::ExpandEnvironmentVariables($dizin)

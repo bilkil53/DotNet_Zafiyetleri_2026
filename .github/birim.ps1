@@ -153,6 +153,57 @@ if ($gercektenKilitli) {
 Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 
 # =====================================================================
+# 4) IIS site log yeri (DotNet_3_Iz_Arama.ps1, 2. bolum)
+# IIS'in cevaplari taklit edilir (Import-Module, Get-WebConfigurationProperty,
+# IIS:\Sites). Taklitler fonksiyon icinde tanimlanir: disariya sizmaz.
+# =====================================================================
+Write-Host "`n4) IIS site log yeri"
+$iisBlok = [scriptblock]::Create((Al-Aralik $izMetin "    # --- 2) IIS W3C site loglari ---" "    `$iisDosyaSayisi = 0"))
+function Calistir-Iis($Mod, $MerkeziKlasor, $Siteler, [switch]$ModHatasi) {
+    $script:bulgular = @()
+    function Import-Module { }
+    function Get-WebConfigurationProperty {
+        param($PSPath, $Filter, $Name, $ErrorAction)
+        if ($Filter -eq 'system.applicationHost/log') { if ($ModHatasi) { throw "okunamadi (test)" }; return $Mod }
+        return [pscustomobject]@{ Value = $MerkeziKlasor }
+    }
+    function Get-ChildItem { param($Path, $ErrorAction) return $Siteler }
+    $iisKurulu = $true
+    . $iisBlok 6>$null
+    return [pscustomobject]@{ Bulgular = $script:bulgular; Kokler = @($logKokler) }
+}
+function Site($Ad, $Acik, $Bicim, $Dizin) {
+    [pscustomobject]@{ Name = $Ad; logFile = [pscustomobject]@{ enabled = $Acik; logFormat = $Bicim; directory = $Dizin } }
+}
+# 4a) Merkezi W3C: merkezi klasor log koklerine eklenir
+$r = Calistir-Iis "CentralW3C" 'D:\OrnekMerkeziLog' @(Site "OrnekSite" $true "W3C" 'C:\inetpub\logs\LogFiles')
+Sonuc "merkezi W3C -> merkezi klasor taraniyor" (($r.Kokler -contains 'D:\OrnekMerkeziLog') -and ($r.Bulgular | Where-Object { $_.Seviye -eq "BILGI" -and $_.Tur -like "merkezi W3C*" })) "kokler: $($r.Kokler -join '; ')"
+# 4b) Site loglamasi kapali: UYARI ve klasoru eklenmez
+$r = Calistir-Iis "Site" $null @(Site "OrnekKapali" $false "W3C" 'E:\OrnekKapaliLog')
+Sonuc "kapali site -> UYARI, klasor eklenmez" ((@($r.Bulgular | Where-Object { $_.Seviye -eq "UYARI" -and $_.Tur -like "site loglamasi KAPALI*" }).Count -eq 1) -and -not ($r.Kokler -contains 'E:\OrnekKapaliLog'))
+# 4c) W3C olmayan bicim: UYARI
+$r = Calistir-Iis "Site" $null @(Site "OrnekNcsa" $true "NCSA" 'C:\inetpub\logs\LogFiles')
+Sonuc "W3C olmayan bicim -> UYARI" (@($r.Bulgular | Where-Object { $_.Seviye -eq "UYARI" -and $_.Tur -like "site log bicimi W3C degil*" }).Count -eq 1)
+# 4d) Merkezi ikili: UYARI
+$r = Calistir-Iis "CentralBinary" $null @(Site "OrnekSite" $true "W3C" 'C:\inetpub\logs\LogFiles')
+Sonuc "merkezi ikili -> UYARI" (@($r.Bulgular | Where-Object { $_.Seviye -eq "UYARI" -and $_.Tur -like "merkezi IKILI*" }).Count -eq 1)
+# 4e) Log modu okunamazsa: UYARI, site klasoru yine eklenir (fail-closed + kapsam korunur)
+$r = Calistir-Iis "Site" $null @(Site "OrnekSite" $true "W3C" 'F:\OrnekSiteLog') -ModHatasi
+Sonuc "log modu okunamadi -> UYARI + site klasoru" ((@($r.Bulgular | Where-Object { $_.Seviye -eq "UYARI" -and $_.Tur -like "sunucu duzeyi log modu okunamadi*" }).Count -eq 1) -and ($r.Kokler -contains 'F:\OrnekSiteLog'))
+# 4g) Mod .Value tasiyan nesne olarak donerse de taninir
+$r = Calistir-Iis ([pscustomobject]@{ Value = "CentralW3C" }) 'D:\OrnekMerkeziLog2' @(Site "OrnekSite" $true "W3C" 'C:\inetpub\logs\LogFiles')
+Sonuc "mod nesne (.Value) -> merkezi klasor" ($r.Kokler -contains 'D:\OrnekMerkeziLog2')
+# 4h) Bilinmeyen mod -> UYARI
+$r = Calistir-Iis "2" $null @(Site "OrnekSite" $true "W3C" 'C:\inetpub\logs\LogFiles')
+Sonuc "bilinmeyen mod -> UYARI" (@($r.Bulgular | Where-Object { $_.Seviye -eq "UYARI" -and $_.Tur -like "sunucu duzeyi log modu taninmadi*" }).Count -eq 1)
+# 4i) Yalniz ETW hedefi -> UYARI
+$r = Calistir-Iis "Site" $null @([pscustomobject]@{ Name = "OrnekEtw"; logFile = [pscustomobject]@{ enabled = $true; logFormat = "W3C"; directory = 'C:\inetpub\logs\LogFiles'; logTargetW3C = "ETW" } })
+Sonuc "yalniz ETW -> UYARI" (@($r.Bulgular | Where-Object { $_.Seviye -eq "UYARI" -and $_.Tur -like "site loglari yalniz ETW*" }).Count -eq 1)
+# 4f) Normal site: hicbir UYARI yok, klasor eklenir
+$r = Calistir-Iis "Site" $null @(Site "OrnekSite" $true "W3C" 'G:\OrnekNormal')
+Sonuc "normal site -> uyari yok" ((@($r.Bulgular | Where-Object { $_.Seviye -eq "UYARI" }).Count -eq 0) -and ($r.Kokler -contains 'G:\OrnekNormal'))
+
+# =====================================================================
 # Sonuc: basarisiz varsa cikis 1 (yayin durur)
 # =====================================================================
 Write-Host ""

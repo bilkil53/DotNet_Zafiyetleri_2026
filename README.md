@@ -686,7 +686,7 @@ Eklenmeyen kontrol: "girişsiz olarak korumalı sayfaya ulaşan istek" taraması
 | # | Kaynak | Neden |
 |---|---|---|
 | 1 | **HTTP.sys hata logları (HTTPERR)** | Biçimsiz istekler çoğu zaman yalnız burada görünür: HTTP.sys bunları IIS'e ulaştırmadan reddeder. Asıl sinyal istek yolu değil, sebep alanıdır (`URL`, `Verb`, `Header`, `BadRequest`…). Bu alanın belgelenmiş adı **`s-reason`**'dır; betik önce `reason`, sonra `s-reason` adını dener, böylece başlık hangi biçimde yazılmışsa okunur |
-| 2 | **IIS W3C site logları** | Gerçek log yolu `IIS:\Sites` ayarından okunur. Desenler `#Fields` başlığından bulunan **URI alanına** uygulanır — tüm satıra değil, yoksa `cs-username` alanındaki `ALAN\kullanici` yüzünden her satır eşleşirdi |
+| 2 | **IIS W3C site logları** | Gerçek log yolu `IIS:\Sites` ayarından okunur. Sunucu düzeyinde **merkezi W3C loglama** açıksa merkezi klasör de taranır; **merkezi ikili** (`.ibl`) loglama, **kapalı site loglaması** ve **W3C olmayan biçim** (IIS/NCSA/Custom) nedeniyle birlikte `UYARI` yazılır, sunucu `TEMIZ` görünmez. Desenler `#Fields` başlığından bulunan **URI alanına** uygulanır — tüm satıra değil, yoksa `cs-username` alanındaki `ALAN\kullanici` yüzünden her satır eşleşirdi |
 | 3 | **Temporary ASP.NET Files** | Yeni derleme dosyaları (uygulama güncellemesi de aynı izi bırakır — bilgi amaçlı) |
 | 4 | **Çalışan `w3wp.exe` alt süreçleri** | `cmd`, `powershell`, `certutil` gibi bir süreç işçi altında çalışıyorsa bu güçlü bir izdir |
 | 5 | **Web köklerindeki değişmiş `.aspx/.asmx/.ashx`** | Webshell izi; toplu yayın yapılmışsa tek satırda özetlenir. `_vti_<6hex>.aspx`, `w<8hex>.aspx` ve `sh.aspx` ad kalıpları ayrıca `YUKSEK` yazılır |
