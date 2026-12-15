@@ -97,7 +97,10 @@ $ornekler = @(
     @(0, 'a.js.txt',                'C:\Tools\uygulama.exe', 'C:\ProgramData\x\a.js.txt'),
     @(0, 'a.exe.config',            'C:\Tools\uygulama.exe', 'C:\ProgramData\x\a.exe.config'),
     @(0, 'log + baska .exe',        'C:\Tools\uygulama.exe', '--log C:\ProgramData\a\log.txt C:\Windows\x.exe'),
-    @(0, 'ayar .json',              'C:\Tools\uygulama.exe', 'C:\ProgramData\c\ayar.json')
+    @(0, 'ayar .json',              'C:\Tools\uygulama.exe', 'C:\ProgramData\c\ayar.json'),
+    @(1, 'Temp programi',           'C:\Windows\Temp\x.exe', ''),
+    @(1, 'AppData argumani',        'powershell.exe', '-File C:\Users\ornek\AppData\Roaming\y.ps1'),
+    @(0, 'Temp2 (yanlis eslesme)',  'C:\Temp2\x.exe', '')
 )
 foreach ($o in $ornekler) {
     $g = [pscustomobject]@{ Actions = @([pscustomobject]@{ Execute = $o[2]; Arguments = $o[3] }) }
@@ -155,6 +158,12 @@ Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 Write-Host ""
 if ($script:basarisiz -gt 0) {
     Write-Host "BIRIM TESTLERI BASARISIZ: $($script:basarisiz) test (atlanan: $($script:atlanan))" -ForegroundColor Red
+    exit 1
+}
+# CI'da (GitHub Actions) atlanan test de KIRMIZI: ortam bir testi saglayamiyorsa
+# "gecti" sayilmaz, yayin durur. Yerel kosuda yalniz uyari verilir.
+if ($script:atlanan -gt 0 -and $env:GITHUB_ACTIONS -eq 'true') {
+    Write-Host "BIRIM TESTLERI EKSIK: $($script:atlanan) test atlandi; CI'da atlanan test yayini durdurur" -ForegroundColor Red
     exit 1
 }
 Write-Host "BIRIM TESTLERI GECTI (atlanan: $($script:atlanan))" -ForegroundColor Green
