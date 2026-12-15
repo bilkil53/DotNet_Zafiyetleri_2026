@@ -46,6 +46,10 @@ jobs:
       - name: Yayin kapisi - Windows PowerShell 5.1
         shell: powershell
         run: ./.github/kontrol.ps1
+      # Davranis testleri de kapinin parcasi: kirmiziysa Release cikmaz.
+      - name: Yayin kapisi - birim testleri (PowerShell 5.1)
+        shell: powershell
+        run: ./.github/birim.ps1
 
   yayinla:
     needs: denetim-ps51

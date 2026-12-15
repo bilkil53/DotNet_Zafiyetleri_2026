@@ -31,3 +31,9 @@ jobs:
         run: |
           $PSVersionTable.PSVersion
           ./.github/kontrol.ps1
+      # DAVRANIS testleri: yeni kodun 5.1 / .NET Framework 4.8 uzerinde
+      # gercekten dogru calistigini sinar (port sebebi, ProgramData karari,
+      # HTTPERR bos/okunamayan klasor). Kirmiziysa yayin yapilmamali.
+      - name: Birim testleri, Windows PowerShell 5.1 ile
+        shell: powershell
+        run: ./.github/birim.ps1
